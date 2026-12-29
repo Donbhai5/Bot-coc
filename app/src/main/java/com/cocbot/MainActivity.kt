@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "v2.0"
+                text = "v2.1"
                 textSize = 11f
                 setTextColor(Color.parseColor("#888888"))
             })
@@ -94,7 +94,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#16213e"))
         }
-        val tabs = listOf("START", "SETTINGS", "ARMY", "KALIBRASI")
+        val tabs = listOf("START", "SETTINGS", "ARMY", "CALIBRATE", "JOBS")
         val tabBtns = tabs.map { name ->
             Button(this).apply {
                 text = name
@@ -119,9 +119,57 @@ class MainActivity : AppCompatActivity() {
         tabBtns[2].setOnClickListener { showArmyTab(); highlightTab(tabBtns, 2) }
         tabBtns[3].setOnClickListener { showCalibrationTab(); highlightTab(tabBtns, 3) }
 
+        tabBtns[4].setOnClickListener { showJobs(); highlightTab(tabBtns,4) }
         showStartTab()
         highlightTab(tabBtns, 0)
         return root
+    }
+
+    private var teaching = -1
+    private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null && teaching>=0) Jobs(this).teach(this,uri,teaching) { showJobs() }
+    }
+    private fun showJobs() {
+        tabContent.removeAllViews()
+        val j=Jobs(this)
+        val col=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,12,24,24) }
+        col.addView(sectionHeader("VILLAGE JOBS • one run only"))
+        col.addView(TextView(this).apply {
+            text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. A job may spend resources. Enabled jobs run in list order instead of farming, then stop. Check results in game."
+            setTextColor(Color.WHITE); textSize=15f
+        })
+        val rest=inputRow(col,"Rest between completed battles (minutes, 0–60)",j.p.getInt("rest",0).toString())
+        col.addView(Button(this).apply {
+            text="Save rest interval"
+            setOnClickListener {
+                val n=rest.text.toString().toIntOrNull()
+                if(n!=null && n in 0..60) { j.p.edit().putInt("rest",n).apply(); text="Saved • $n min" }
+                else rest.error="0–60"
+            }
+        })
+        j.names.forEachIndexed { i,name ->
+            val row=LinearLayout(this)
+            row.addView(CheckBox(this).apply {
+                text=name+"  •  "+j.count(i)+" steps"
+                setTextColor(Color.WHITE)
+                isEnabled=j.count(i)>0
+                isChecked=j.p.getBoolean("enabled$i",false)
+                setOnCheckedChangeListener { _,v -> j.p.edit().putBoolean("enabled$i",v).apply() }
+            },LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(Button(this).apply {
+                text="+ Step"; isEnabled=j.count(i)<32
+                setOnClickListener { teaching=i; picker.launch("image/*") }
+            })
+            row.addView(Button(this).apply {
+                text="Clear"; isEnabled=j.count(i)>0
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity).setMessage("Delete all steps for "+name+"?")
+                        .setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->j.clear(i); showJobs()}.show()
+                }
+            })
+            col.addView(row)
+        }
+        tabContent.addView(ScrollView(this).apply { addView(col) })
     }
 
     private fun highlightTab(btns: List<Button>, idx: Int) {
@@ -727,9 +775,12 @@ class MainActivity : AppCompatActivity() {
         }
         val pm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         if (ScreenCaptureService.getInstance() != null) return
+        val jobs=Jobs(this)
+        val selected=jobs.names.indices.filter { jobs.p.getBoolean("enabled$it",false) }.map { jobs.names[it] }
+        val mode=if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
-            .setMessage("Choose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")
+            .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose app") { _, _ -> projectionLauncher.launch(pm.createScreenCaptureIntent()) }
             .show()

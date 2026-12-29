@@ -80,6 +80,8 @@ class BotService : Service() {
     }
 
     private suspend fun loop() {
+        val jobs=Jobs(this)
+        val jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
         var entered = false
         var failures = 0
         val deadline = android.os.SystemClock.elapsedRealtime() + 30000
@@ -120,6 +122,11 @@ class BotService : Service() {
                 return hits >= 70
             }
             val home = patch(49,687,'Y') && patch(1470,646,'Y')
+            if (jobsOnly) {
+                if (!home) { if (++misses>=12) return; delay(500); continue }
+                if (!jobs.runJobs(acc)) BotLogger.warning("Job interrupted. Check the game.")
+                return
+            }
             val menu = patch(180,511,'Y') && patch(178,686,'G')
             val army = patch(1280,590,'G') && patch(1485,134,'R')
             val scout = patch(1445,568,'Y') && patch(54,581,'R')
@@ -158,7 +165,7 @@ class BotService : Service() {
                 BotState.WAITING_BATTLE -> if (result) _state.value = BotState.READING_RESULT else doWaitBattle(ss, acc)
                 BotState.READING_RESULT -> doReadResult(ss, acc)
                 BotState.RETURNING_HOME -> doReturnHome(acc)
-                BotState.UPGRADING_WALL -> doUpgradeWall(ss, acc)
+                BotState.UPGRADING_WALL -> return
                 BotState.WAITING_TROOPS -> doWaitTroops()
                 BotState.ERROR -> { BotLogger.error("Recovery..."); delay(5000); _state.value = BotState.CHECKING_HOME }
                 BotState.PAUSED -> delay(1000)
@@ -328,22 +335,17 @@ class BotService : Service() {
         BotLogger.wait("Menunggu 3 detik di Home sebelum langkah selanjutnya...")
         delay(3000)
         if (matchNum >= BotConfig.maxBattles) { pauseBot(); return }
+        val rest=Jobs(this).p.getInt("rest",0)
+        if(rest>0) {
+            BotLogger.system("Resting for $rest minutes. Sharing is still active.")
+            repeat(rest*60) { delay(1000); if (!acc.gameVisible()) { pauseBot(); return } }
+        }
         _state.value = BotState.CHECKING_HOME
     }
 
     private suspend fun doReturnHome(acc: AccessibilityBot) {
         acc.tap(806f,620f)
         delay(3000); _state.value = BotState.CHECKING_HOME
-    }
-
-    private suspend fun doUpgradeWall(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
-        BotLogger.upgrade("Upgrade wall...")
-        val wb = tmgr.findTemplate(ss, Template.WALL_BUILDER)
-        if (wb.found) { acc.tap(wb.position); delay(1000) }
-        val wi = tmgr.findTemplate(ss, Template.WALL_ITEM)
-        if (wi.found) { acc.tap(wi.position); delay(500) }
-        acc.tap(BotConfig.BTN_OKAY); delay(1000)
-        _state.value = BotState.OPENING_ATTACK
     }
 
     private suspend fun doWaitTroops() {
