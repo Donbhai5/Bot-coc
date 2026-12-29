@@ -124,7 +124,7 @@ class FloatingWindowService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, 60, 1f)
         }
 
-        btnRow1.addView(btnStart); btnRow1.addView(btnPause); btnRow1.addView(btnStop)
+        btnRow1.addView(btnPause); btnRow1.addView(btnStop)
         btnPanel.addView(btnRow1)
 
         // Loot info
@@ -146,7 +146,7 @@ class FloatingWindowService : Service() {
         }
 
         // Button listeners
-        btnStart.setOnClickListener { BotService.getInstance()?.startBot() }
+
         btnStop.setOnClickListener {
             BotService.getInstance()?.stopBot()
             ScreenCaptureService.stop(this@FloatingWindowService)
@@ -155,8 +155,7 @@ class FloatingWindowService : Service() {
         }
         btnPause.setOnClickListener {
             val bot = BotService.getInstance() ?: return@setOnClickListener
-            if (bot.state.value == BotState.PAUSED) { bot.resumeBot(); btnPause.text = "⏸" }
-            else { bot.pauseBot(); btnPause.text = "▶" }
+            bot.pauseBot()
         }
 
         // Drag support

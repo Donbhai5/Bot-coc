@@ -52,10 +52,7 @@ class MainActivity : AppCompatActivity() {
             val data = result.data ?: return@registerForActivityResult
             BotService.start(this)
             ScreenCaptureService.start(this, result.resultCode, data)
-            android.os.Handler(mainLooper).postDelayed({
-                BotService.getInstance()?.startBot()
-                if (Settings.canDrawOverlays(this)) FloatingWindowService.start(this)
-            }, 1000)
+
         }
     }
 
@@ -715,7 +712,13 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val pm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        projectionLauncher.launch(pm.createScreenCaptureIntent())
+        if (ScreenCaptureService.getInstance() != null) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Share Clash of Clans only")
+            .setMessage("Choose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose app") { _, _ -> projectionLauncher.launch(pm.createScreenCaptureIntent()) }
+            .show()
     }
 
     private fun stopBot() {
@@ -727,8 +730,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun togglePause() {
         val bot = BotService.getInstance() ?: return
-        if (bot.state.value == BotState.PAUSED) { bot.resumeBot(); btnPause.text = "⏸ PAUSE" }
-        else { bot.pauseBot(); btnPause.text = "▶ RESUME" }
+        bot.pauseBot()
     }
 
     private fun observeBot() {

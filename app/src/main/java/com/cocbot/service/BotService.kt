@@ -15,7 +15,7 @@ class BotService : Service() {
     companion object {
         private const val NOTIF_ID = 1002
         private const val CH = "bot"
-        private var instance: BotService? = null
+        @Volatile private var instance: BotService? = null
         fun getInstance() = instance
         fun start(ctx: Context) = ctx.startForegroundService(Intent(ctx, BotService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, BotService::class.java))
@@ -47,14 +47,16 @@ class BotService : Service() {
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        startForeground(NOTIF_ID, buildNotif()); return START_NOT_STICKY
+        startForeground(NOTIF_ID, buildNotif());  return START_NOT_STICKY
     }
 
     fun startBot() {
         if (job?.isActive == true) return
         _state.value = BotState.IDLE; paused = false; _session.value = FarmSession()
         BotLogger.system("Bot farming dimulai")
-        job = scope.launch { loop() }
+        job = scope.launch {
+            try { loop() } finally { if (instance === this@BotService) pauseBot() }
+        }
     }
 
     fun stopBot() {
@@ -64,30 +66,36 @@ class BotService : Service() {
         BotLogger.rekap("TOTAL -> G:${"%,d".format(s.totalGold)} E:${"%,d".format(s.totalElixir)} DE:${s.totalDarkElixir}")
     }
 
-    fun pauseBot() { paused = true; job?.cancel(); _state.value = BotState.PAUSED; BotLogger.system("Bot di-pause") }
-    fun resumeBot() {
-        if (job?.isActive == true) return
-        _state.value = BotState.CHECKING_HOME
-        paused = false
-        job = scope.launch { loop() }
-         BotLogger.system("Bot dilanjutkan") }
+    fun pauseBot() {
+        paused = true
+        job?.cancel()
+        _state.value = BotState.PAUSED
+        BotLogger.system("Sharing stopped. Tap Start to authorize a new session.")
+        ScreenCaptureService.stop(this)
+    }
 
     private suspend fun loop() {
+        var entered = false
+        var failures = 0
+        val deadline = android.os.SystemClock.elapsedRealtime() + 30000
         var misses = 0
         while (currentCoroutineContext().isActive) {
             if (paused) { delay(1000); continue }
 
             val acc = AccessibilityBot.instance
-            if (acc == null) { BotLogger.error("AccessibilityService tidak aktif!"); delay(3000); continue }
+            if (acc == null) return
 
             if (!acc.gameVisible()) {
+                if (entered || android.os.SystemClock.elapsedRealtime() >= deadline) return
                 delay(750)
                 continue
             }
+            entered = true
             val ss = ScreenCaptureService.getInstance()?.captureScreen()
-            if (ss == null) { BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
+            if (ss == null) { if (++failures >= 4) return; BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
 
-            // Cek obstacle dulu setiap cycle
+            failures = 0
+            if (!acc.gameVisible() || !inputEnabled()) return
             // Coordinates below refer to the normalized 1612 x 720 landscape frame.
             fun patch(x: Int, y: Int, kind: Char): Boolean {
                 var hits = 0

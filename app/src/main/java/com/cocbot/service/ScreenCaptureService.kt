@@ -29,7 +29,7 @@ class ScreenCaptureService : Service() {
         const val SCREEN_HEIGHT = 720
         const val SCREEN_DPI = 320
 
-        private var instance: ScreenCaptureService? = null
+        @Volatile private var instance: ScreenCaptureService? = null
 
         fun getInstance(): ScreenCaptureService? = instance
 
@@ -50,8 +50,6 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
-    private val _latestBitmap = MutableStateFlow<Bitmap?>(null)
-    val latestBitmap: StateFlow<Bitmap?> = _latestBitmap
 
     override fun onCreate() {
         super.onCreate()
@@ -62,8 +60,13 @@ class ScreenCaptureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIF_ID, buildNotification())
 
-        val resultCode = intent?.getIntExtra("resultCode", Activity.RESULT_CANCELED) ?: return START_NOT_STICKY
-        val data = intent.getParcelableExtra<Intent>("data") ?: return START_NOT_STICKY
+        if (intent?.action == "stop" || mediaProjection != null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        try {
+        val resultCode = intent?.getIntExtra("resultCode", Activity.RESULT_CANCELED) ?: error("Missing capture consent")
+        val data = intent.getParcelableExtra<Intent>("data") ?: error("Missing capture consent")
 
         val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjection = projectionManager.getMediaProjection(resultCode, data)
@@ -78,12 +81,23 @@ class ScreenCaptureService : Service() {
         }
         SCREEN_WIDTH = (720f * size.x / size.y).toInt()
         mediaProjection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+                if (!isVisible) stopSelf()
+            }
             override fun onStop() { stopSelf() }
             override fun onCapturedContentResize(width: Int, height: Int) {
                 if (width <= height || kotlin.math.abs(width * 720f / height - SCREEN_WIDTH) > 3) stopSelf()
             }
         }, android.os.Handler(mainLooper))
         setupVirtualDisplay()
+        check(virtualDisplay != null)
+        val bot = checkNotNull(BotService.getInstance())
+        bot.startBot()
+        if (android.provider.Settings.canDrawOverlays(this)) FloatingWindowService.start(this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Unable to start sharing", e)
+            stopSelf()
+        }
 
         return START_NOT_STICKY
     }
@@ -114,7 +128,8 @@ class ScreenCaptureService : Service() {
      * Ambil screenshot terbaru
      * Dipanggil dari BotService setiap cycle
      */
-    fun captureScreen(): Bitmap? {
+    @Synchronized fun captureScreen(): Bitmap? {
+        if (AccessibilityBot.instance?.gameVisible() != true) return null
         val image = imageReader?.acquireLatestImage() ?: return null
 
         return try {
@@ -141,7 +156,7 @@ class ScreenCaptureService : Service() {
             val normalized = Bitmap.createScaledBitmap(croppedBitmap, 1612, 720, true)
             if (normalized !== croppedBitmap) croppedBitmap.recycle()
             if (bitmap !== croppedBitmap) bitmap.recycle()
-            _latestBitmap.value = normalized
+
             normalized
         } catch (e: Exception) {
             Log.e(TAG, "Gagal capture screen", e)
@@ -151,13 +166,14 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    override fun onDestroy() {
+    @Synchronized override fun onDestroy() {
         BotService.getInstance()?.stopBot()
         BotService.stop(this)
         FloatingWindowService.stop(this)
-        _latestBitmap.value = null
+
         virtualDisplay?.release()
         imageReader?.close()
+        imageReader = null
         mediaProjection?.stop()
         instance = null
         super.onDestroy()
@@ -177,8 +193,11 @@ class ScreenCaptureService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, NOTIF_CHANNEL)
             .setContentTitle("COC Bot")
-            .setContentText("Screen capture aktif")
+            .setContentText("Screen sharing active")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .addAction(android.R.drawable.ic_delete, "Stop sharing", PendingIntent.getService(
+                this, 0, Intent(this, ScreenCaptureService::class.java).setAction("stop"),
+                PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)
             .build()
     }
