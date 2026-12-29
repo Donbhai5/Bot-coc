@@ -17,13 +17,27 @@ jobs:
           name: coc-bot-debug
           run-id: 52576941196
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: coc-bot-debug
+          path: previous
+          run-id: 52574397184
+          github-token: ${{ github.token }}
       - run: |
+          echo 'b3b59709831da49249182a5172bd7f7f2d4bfad17662c53072922fe4a38e839a  previous/app-debug.apk' | sha256sum -c -
           echo '3925b1e55027a59afb5f977ebdaab4e5b3ff202bee6d4593f983569858636b6f  app-debug.apk' | sha256sum -c -
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           sdkmanager "system-images;android-36;default;x86_64" "emulator"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n isolated -k "system-images;android-36;default;x86_64"
+          find "$HOME" -name isolated.ini -print 2>/dev/null || true
+          if [ ! -f "$ANDROID_AVD_HOME/isolated.ini" ]; then
+            export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name isolated.ini -print -quit 2>/dev/null)")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -no-metrics -memory 2048 -cores 2 -avd isolated -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
@@ -36,7 +50,9 @@ jobs:
           adb shell ip route
           adb shell wm size 1840x2944
           adb shell input keyevent 82
-          adb install app-debug.apk
+          for apk in app-debug.apk previous/app-debug.apk; do
+          echo "Testing $apk"
+          adb install "$apk"
           adb logcat -c
           adb shell am start -W -n com.cocbot/.MainActivity
           sleep 20
@@ -47,3 +63,4 @@ jobs:
           adb logcat -b crash -d
           adb shell am force-stop com.cocbot
           adb uninstall com.cocbot
+          done
