@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        BotConfig.load(this)
         setContentView(buildUI())
         observeBot()
     }
@@ -137,7 +138,11 @@ class MainActivity : AppCompatActivity() {
             setPadding(16, 16, 16, 16)
         }
 
-        ll.addView(sectionHeader("REQUIRED PERMISSIONS"))
+        val stats = getSharedPreferences("totals", 0)
+        ll.addView(sectionHeader("Recorded results • " + stats.getLong("b",0) + " battles"))
+        ll.addView(sectionHeader("Gold " + stats.getLong("g",0) + "   Elixir " + stats.getLong("e",0) + "   Dark " + stats.getLong("d",0)))
+        ll.addView(sectionHeader("Skips " + stats.getLong("skip",0) + "   Collection taps " + stats.getLong("taps",0)))
+        ll.addView(sectionHeader("PERMISSIONS • Overlay optional"))
         val overlayOk = Settings.canDrawOverlays(this)
         ll.addView(permissionRow("Overlay (Floating Window)", overlayOk, "Grant") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -257,7 +262,17 @@ class MainActivity : AppCompatActivity() {
             isChecked = BotConfig.useAnyResource
             setTextColor(Color.WHITE)
         }
+        cbAny.text = "Accept any enabled individual target (zero ignores a target)"
         ll.addView(cbAny)
+        val total = inputRow(ll, "Minimum gold + elixir (always required)", BotConfig.combined.toString())
+        val skips = inputRow(ll, "Maximum skips (0–50)", BotConfig.maxNextTaps.toString())
+        val battles = inputRow(ll, "Battle limit (1–100)", BotConfig.maxBattles.toString())
+        val minutes = inputRow(ll, "Stop after minutes (1–840, may interrupt battle)", BotConfig.minutes.toString())
+        fun option(label: String, on: Boolean) = CheckBox(this).apply {
+            text = label; isChecked = on; setTextColor(Color.WHITE); ll.addView(this)
+        }
+        val anyLoot = option("Attack regardless of loot", !BotConfig.enableLootFilter)
+        val homeOnly = option("Collect once and stop without attacking", BotConfig.collectOnly)
 
         ll.addView(sectionHeader("2. ATTACK STRATEGY"))
         val strategies = listOf("All Sides (4 sisi)", "Top Bottom", "Left Right")
@@ -267,23 +282,10 @@ class MainActivity : AppCompatActivity() {
             }
             setBackgroundColor(Color.parseColor("#16213e"))
         }
+        spinner.setSelection(when (BotConfig.attackStrategy) { AttackStrategy.TOP_BOTTOM -> 1; AttackStrategy.LEFT_RIGHT -> 2; else -> 0 })
         ll.addView(spinner)
 
-        ll.addView(sectionHeader("3. WALL UPGRADE"))
-        val cbWall = CheckBox(this).apply {
-            text = "Auto Upgrade Wall"
-            isChecked = BotConfig.autoWallUpgrade
-            setTextColor(Color.WHITE)
-        }
-        ll.addView(cbWall)
 
-        ll.addView(sectionHeader("4. AUTO END BATTLE"))
-        val cbEnd = CheckBox(this).apply {
-            text = "Auto End If Loot Empty"
-            isChecked = BotConfig.autoEndBattle
-            setTextColor(Color.WHITE)
-        }
-        ll.addView(cbEnd)
 
         ll.addView(sectionHeader("5. MISCELLANEOUS"))
         val cbCollect = CheckBox(this).apply {
@@ -296,18 +298,27 @@ class MainActivity : AppCompatActivity() {
         val etDelay = inputRow(ll, "Max Random Delay (detik)", BotConfig.maxRandomDelay.toString())
 
         ll.addView(Button(this).apply {
-            text = "💾 SIMPAN SETTINGS"
+            text = "SAVE SETTINGS"
             setBackgroundColor(Color.parseColor("#FF6B35"))
             setTextColor(Color.WHITE)
             setPadding(0, 16, 0, 16)
             setOnClickListener {
-                BotConfig.minGoldTarget = etGold.text.toString().toLongOrNull() ?: 300_000L
-                BotConfig.minElixirTarget = etElixir.text.toString().toLongOrNull() ?: 300_000L
-                BotConfig.minDarkElixirTarget = etDark.text.toString().toLongOrNull() ?: 0L
+                val nums = listOf(etGold,etElixir,etDark,total,skips,battles,minutes,etDelay).map { it.text.toString().toLongOrNull() ?: -1L }
+                if (nums.take(4).any { it !in 0L..99999999L } || nums[4] !in 0L..50L || nums[5] !in 1L..100L || nums[6] !in 1L..840L || nums[7] !in 1L..10L) {
+                    Toast.makeText(this@MainActivity,"Check limits and use a delay of 1–10 seconds",Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                BotConfig.minGoldTarget = nums[0]
+                BotConfig.minElixirTarget = nums[1]
+                BotConfig.minDarkElixirTarget = nums[2]
+                BotConfig.combined = nums[3]
+                BotConfig.maxNextTaps = nums[4].toInt()
+                BotConfig.maxBattles = nums[5].toInt()
+                BotConfig.minutes = nums[6].toInt()
+                BotConfig.enableLootFilter = !anyLoot.isChecked
+                BotConfig.collectOnly = homeOnly.isChecked
                 BotConfig.useAnyResource = cbAny.isChecked
-                BotConfig.autoWallUpgrade = cbWall.isChecked
-                BotConfig.autoEndBattle = cbEnd.isChecked
-                BotConfig.autoCollect = cbCollect.isChecked
+                BotConfig.autoCollect = cbCollect.isChecked || homeOnly.isChecked
                 BotConfig.attackStrategy = when (spinner.selectedItemPosition) {
                     1 -> AttackStrategy.TOP_BOTTOM
                     2 -> AttackStrategy.LEFT_RIGHT
@@ -315,7 +326,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 BotConfig.maxRandomDelay = etDelay.text.toString().toIntOrNull() ?: 5
                 BotConfig.delayMaxMs = (BotConfig.maxRandomDelay * 1000).toLong()
-                BotLogger.system("Settings disimpan")
+                BotConfig.save(this@MainActivity)
                 Toast.makeText(this@MainActivity, "Settings tersimpan!", Toast.LENGTH_SHORT).show()
             }
         })
@@ -388,7 +399,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(90, 90)
             setOnClickListener {
-                if (BotConfig.troopsPerSide > 1) { BotConfig.troopsPerSide--; tvTroops.text = BotConfig.troopsPerSide.toString() }
+                if (BotConfig.troopsPerSide > 1) { BotConfig.troopsPerSide--; BotConfig.save(this@MainActivity); tvTroops.text = BotConfig.troopsPerSide.toString() }
             }
         })
         troopsRow.addView(tvTroops)
@@ -397,7 +408,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#00AA44"))
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(90, 90)
-            setOnClickListener { BotConfig.troopsPerSide++; tvTroops.text = BotConfig.troopsPerSide.toString() }
+            setOnClickListener { BotConfig.troopsPerSide++; BotConfig.save(this@MainActivity); tvTroops.text = BotConfig.troopsPerSide.toString() }
         })
         ll.addView(troopsRow)
 

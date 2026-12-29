@@ -24,6 +24,10 @@ object BotConfig {
     val DEPLOY_RIGHT_START = PointF(1537f, 150f)
     val DEPLOY_RIGHT_END = PointF(1537f, 480f)
 
+    var combined = 0L
+    var collectOnly = false
+    var maxBattles = 1
+    var minutes = 30
     // Loot filter
     var minGoldTarget = 300_000L
     var minElixirTarget = 300_000L
@@ -56,6 +60,44 @@ object BotConfig {
     var delayMinMs = 400L
     var delayMaxMs = 1000L
     var maxRandomDelay = 5
+
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("farm", 0)
+    fun save(c: android.content.Context) {
+        val e = prefs(c).edit()
+        e.putLong("minGoldTarget", minGoldTarget)
+        e.putLong("minElixirTarget", minElixirTarget)
+        e.putLong("minDarkElixirTarget", minDarkElixirTarget)
+        e.putLong("combined", combined)
+        e.putBoolean("useAnyResource", useAnyResource)
+        e.putBoolean("enableLootFilter", enableLootFilter)
+        e.putInt("maxNextTaps", maxNextTaps)
+        e.putBoolean("autoCollect", autoCollect)
+        e.putBoolean("collectOnly", collectOnly)
+        e.putInt("maxBattles", maxBattles)
+        e.putInt("minutes", minutes)
+        e.putInt("troopsPerSide", troopsPerSide)
+        e.putInt("maxRandomDelay", maxRandomDelay)
+        e.putString("attackStrategy", attackStrategy.name)
+        e.apply()
+    }
+    fun load(c: android.content.Context) {
+        val p = prefs(c)
+        minGoldTarget = p.getLong("minGoldTarget", minGoldTarget)
+        minElixirTarget = p.getLong("minElixirTarget", minElixirTarget)
+        minDarkElixirTarget = p.getLong("minDarkElixirTarget", minDarkElixirTarget)
+        combined = p.getLong("combined", combined)
+        useAnyResource = p.getBoolean("useAnyResource", useAnyResource)
+        enableLootFilter = p.getBoolean("enableLootFilter", enableLootFilter)
+        maxNextTaps = p.getInt("maxNextTaps", maxNextTaps)
+        autoCollect = p.getBoolean("autoCollect", autoCollect)
+        collectOnly = p.getBoolean("collectOnly", collectOnly)
+        maxBattles = p.getInt("maxBattles", maxBattles)
+        minutes = p.getInt("minutes", minutes)
+        troopsPerSide = p.getInt("troopsPerSide", troopsPerSide)
+        maxRandomDelay = p.getInt("maxRandomDelay", maxRandomDelay)
+        attackStrategy = AttackStrategy.valueOf(p.getString("attackStrategy", attackStrategy.name)!!)
+        delayMaxMs = maxRandomDelay * 1000L
+    }
 
     fun randomDelay(): Long {
         return delayMinMs + (Math.random() * (delayMaxMs - delayMinMs)).toLong()

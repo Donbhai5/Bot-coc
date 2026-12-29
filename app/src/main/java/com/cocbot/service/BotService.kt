@@ -55,7 +55,7 @@ class BotService : Service() {
         _state.value = BotState.IDLE; paused = false; _session.value = FarmSession()
         BotLogger.system("Bot farming dimulai")
         job = scope.launch {
-            try { loop() } finally { if (instance === this@BotService) pauseBot() }
+            try { withTimeoutOrNull(BotConfig.minutes * 60000L) { loop() } } finally { if (instance === this@BotService) pauseBot() }
         }
     }
 
@@ -72,6 +72,11 @@ class BotService : Service() {
         _state.value = BotState.PAUSED
         BotLogger.system("Sharing stopped. Tap Start to authorize a new session.")
         ScreenCaptureService.stop(this)
+    }
+
+    private fun count(key: String, amount: Long = 1L) {
+        val p = getSharedPreferences("totals", 0)
+        p.edit().putLong(key, p.getLong(key, 0L) + amount).apply()
     }
 
     private suspend fun loop() {
@@ -193,12 +198,13 @@ class BotService : Service() {
         BotLogger.info("Auto collect resources...")
         // Cari dan tap collector yang penuh
         val goldCol = tmgr.findTemplate(ss, Template.GOLD_COLLECTOR)
-        if (goldCol.found) { acc.tap(goldCol.position); delay(500) }
+        if (goldCol.found) { if (acc.tap(goldCol.position)) count("taps"); delay(500) }
         val elixirCol = tmgr.findTemplate(ss, Template.ELIXIR_COLLECTOR)
-        if (elixirCol.found) { acc.tap(elixirCol.position); delay(500) }
+        if (elixirCol.found) { if (acc.tap(elixirCol.position)) count("taps"); delay(500) }
         val darkCol = tmgr.findTemplate(ss, Template.DARK_COLLECTOR)
-        if (darkCol.found) { acc.tap(darkCol.position); delay(500) }
+        if (darkCol.found) { if (acc.tap(darkCol.position)) count("taps"); delay(500) }
         delay(BotConfig.randomDelay())
+        if (BotConfig.collectOnly) { pauseBot(); return }
         _state.value = BotState.OPENING_ATTACK
     }
 
@@ -235,7 +241,7 @@ class BotService : Service() {
             _loot.value = ld
             BotLogger.scan("Loot: $ld")
 
-            val ok = if (BotConfig.useAnyResource) {
+            val individual = if (BotConfig.useAnyResource) {
                 (BotConfig.minGoldTarget > 0 && ld.gold >= BotConfig.minGoldTarget) ||
                 (BotConfig.minElixirTarget > 0 && ld.elixir >= BotConfig.minElixirTarget) ||
                 (BotConfig.minDarkElixirTarget > 0 && ld.darkElixir >= BotConfig.minDarkElixirTarget)
@@ -243,10 +249,13 @@ class BotService : Service() {
                 ld.gold >= BotConfig.minGoldTarget && ld.elixir >= BotConfig.minElixirTarget && ld.darkElixir >= BotConfig.minDarkElixirTarget
             }
 
+            val noTargets = BotConfig.minGoldTarget + BotConfig.minElixirTarget + BotConfig.minDarkElixirTarget == 0L
+            val ok = (individual || noTargets) && ld.gold + ld.elixir >= BotConfig.combined
             if (!ok && nextTaps < BotConfig.maxNextTaps) {
                 nextTaps++
                 BotLogger.info("Loot kurang, skip ($nextTaps/${BotConfig.maxNextTaps})")
-                acc.tap(1478f,546f)
+                if (!acc.tap(1478f,546f)) { pauseBot(); return }
+                count("skip")
                 delay(BotConfig.delayMatchLoad)
                 return
             }
@@ -309,6 +318,7 @@ class BotService : Service() {
     private suspend fun doReadResult(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
         BotLogger.info("Memindai statistik loot dari layar Battle Result...")
         val ld = loot.scanLoot(ss, result = true)
+        count("b"); count("g", ld.gold); count("e", ld.elixir); count("d", ld.darkElixir)
         val result = FarmResult(matchNum, ld.gold, ld.elixir, ld.darkElixir)
         val sess = _session.value; sess.addResult(result); _session.value = sess
         BotLogger.rekap("Pertandingan #$matchNum -> G:+${"%,d".format(ld.gold)} E:+${"%,d".format(ld.elixir)} DE:+${ld.darkElixir}")
@@ -317,6 +327,7 @@ class BotService : Service() {
         BotLogger.info("Selesai serang. Counter saat ini: $matchNum")
         BotLogger.wait("Menunggu 3 detik di Home sebelum langkah selanjutnya...")
         delay(3000)
+        if (matchNum >= BotConfig.maxBattles) { pauseBot(); return }
         _state.value = BotState.CHECKING_HOME
     }
 
