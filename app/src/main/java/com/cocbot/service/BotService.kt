@@ -33,7 +33,8 @@ class BotService : Service() {
     val currentLoot: StateFlow<LootData> = _loot
 
     private var job: Job? = null
-    private var paused = false
+    @Volatile private var paused = false
+    fun inputEnabled() = !paused && job?.isActive == true
     private var matchNum = 0
     private var nextTaps = 0
     private var battleStart = 0L
@@ -46,25 +47,30 @@ class BotService : Service() {
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        startForeground(NOTIF_ID, buildNotif()); return START_STICKY
+        startForeground(NOTIF_ID, buildNotif()); return START_NOT_STICKY
     }
 
     fun startBot() {
         if (job?.isActive == true) return
-        paused = false; _session.value = FarmSession()
+        _state.value = BotState.IDLE; paused = false; _session.value = FarmSession()
         BotLogger.system("Bot farming dimulai")
         job = scope.launch { loop() }
     }
 
     fun stopBot() {
-        job?.cancel(); _state.value = BotState.IDLE
+        paused = true; job?.cancel(); _state.value = BotState.IDLE
         val s = _session.value
         BotLogger.system("Bot dihentikan. Total match: ${s.totalMatches}")
         BotLogger.rekap("TOTAL -> G:${"%,d".format(s.totalGold)} E:${"%,d".format(s.totalElixir)} DE:${s.totalDarkElixir}")
     }
 
-    fun pauseBot() { paused = true; _state.value = BotState.PAUSED; BotLogger.system("Bot di-pause") }
-    fun resumeBot() { paused = false; BotLogger.system("Bot dilanjutkan") }
+    fun pauseBot() { paused = true; job?.cancel(); _state.value = BotState.PAUSED; BotLogger.system("Bot di-pause") }
+    fun resumeBot() {
+        if (job?.isActive == true) return
+        _state.value = BotState.CHECKING_HOME
+        paused = false
+        job = scope.launch { loop() }
+         BotLogger.system("Bot dilanjutkan") }
 
     private suspend fun loop() {
         while (currentCoroutineContext().isActive) {
@@ -73,6 +79,10 @@ class BotService : Service() {
             val acc = AccessibilityBot.instance
             if (acc == null) { BotLogger.error("AccessibilityService tidak aktif!"); delay(3000); continue }
 
+            if (!acc.gameVisible()) {
+                delay(750)
+                continue
+            }
             val ss = ScreenCaptureService.getInstance()?.captureScreen()
             if (ss == null) { BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
 
@@ -169,11 +179,11 @@ class BotService : Service() {
             BotLogger.scan("Loot: $ld")
 
             val ok = if (BotConfig.useAnyResource) {
-                ld.gold >= BotConfig.minGoldTarget ||
-                ld.elixir >= BotConfig.minElixirTarget ||
+                (BotConfig.minGoldTarget > 0 && ld.gold >= BotConfig.minGoldTarget) ||
+                (BotConfig.minElixirTarget > 0 && ld.elixir >= BotConfig.minElixirTarget) ||
                 (BotConfig.minDarkElixirTarget > 0 && ld.darkElixir >= BotConfig.minDarkElixirTarget)
             } else {
-                ld.gold >= BotConfig.minGoldTarget && ld.elixir >= BotConfig.minElixirTarget
+                ld.gold >= BotConfig.minGoldTarget && ld.elixir >= BotConfig.minElixirTarget && ld.darkElixir >= BotConfig.minDarkElixirTarget
             }
 
             if (!ok && nextTaps < BotConfig.maxNextTaps) {
@@ -183,8 +193,11 @@ class BotService : Service() {
                 delay(BotConfig.delayMatchLoad)
                 return
             }
-            if (nextTaps >= BotConfig.maxNextTaps) BotLogger.warning("Max skip, serang paksa!")
-            else BotLogger.info("Loot OK! Serang!")
+            if (!ok) {
+                BotLogger.warning("Loot below target. Search limit reached. Paused.")
+                pauseBot()
+                return
+            }
         }
 
         nextTaps = 0

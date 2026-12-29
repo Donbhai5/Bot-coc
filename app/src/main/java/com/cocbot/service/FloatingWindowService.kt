@@ -147,7 +147,12 @@ class FloatingWindowService : Service() {
 
         // Button listeners
         btnStart.setOnClickListener { BotService.getInstance()?.startBot() }
-        btnStop.setOnClickListener { BotService.getInstance()?.stopBot() }
+        btnStop.setOnClickListener {
+            BotService.getInstance()?.stopBot()
+            ScreenCaptureService.stop(this@FloatingWindowService)
+            BotService.stop(this@FloatingWindowService)
+            this@FloatingWindowService.stopSelf()
+        }
         btnPause.setOnClickListener {
             val bot = BotService.getInstance() ?: return@setOnClickListener
             if (bot.state.value == BotState.PAUSED) { bot.resumeBot(); btnPause.text = "⏸" }

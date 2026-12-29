@@ -16,6 +16,16 @@ class AccessibilityBot : AccessibilityService() {
         var instance: AccessibilityBot? = null
     }
 
+    fun gameVisible(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() != "com.supercell.clashofclans") return false
+        val bounds = android.graphics.Rect()
+        root.getBoundsInScreen(bounds)
+        val dm = resources.displayMetrics
+        return dm.widthPixels > dm.heightPixels && bounds.width() >= dm.widthPixels * 0.95 &&
+            bounds.height() >= dm.heightPixels * 0.95
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -113,9 +123,17 @@ class AccessibilityBot : AccessibilityService() {
         endX: Float, endY: Float,
         duration: Long
     ): Boolean = suspendCancellableCoroutine { cont ->
+        if (!gameVisible() || BotService.getInstance()?.inputEnabled() != true ||
+            ScreenCaptureService.getInstance() == null) {
+            cont.resume(false)
+            return@suspendCancellableCoroutine
+        }
+        val dm = resources.displayMetrics
+        val sx = dm.widthPixels / 1612f
+        val sy = dm.heightPixels / 720f
         val path = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, endY)
+            moveTo(startX * sx, startY * sy)
+            lineTo(endX * sx, endY * sy)
         }
 
         val stroke = GestureDescription.StrokeDescription(path, 0, duration)

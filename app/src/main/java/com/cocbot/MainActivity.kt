@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val data = result.data ?: return@registerForActivityResult
+            BotService.start(this)
             ScreenCaptureService.start(this, result.resultCode, data)
             android.os.Handler(mainLooper).postDelayed({
                 BotService.getInstance()?.startBot()
@@ -713,7 +714,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
-        BotService.start(this)
         val pm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         projectionLauncher.launch(pm.createScreenCaptureIntent())
     }

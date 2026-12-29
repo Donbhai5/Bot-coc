@@ -24,8 +24,9 @@ class ScreenCaptureService : Service() {
         private const val NOTIF_CHANNEL = "screen_capture"
 
         // Screen dimensions Infinix Hot 40i
-        const val SCREEN_WIDTH = 720
-        const val SCREEN_HEIGHT = 1612
+        var SCREEN_WIDTH = 1612
+            private set
+        const val SCREEN_HEIGHT = 720
         const val SCREEN_DPI = 320
 
         private var instance: ScreenCaptureService? = null
@@ -67,9 +68,24 @@ class ScreenCaptureService : Service() {
         val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjection = projectionManager.getMediaProjection(resultCode, data)
 
+        val wm = getSystemService(android.view.WindowManager::class.java)
+        val size = android.graphics.Point()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealSize(size)
+        if (size.x <= size.y || size.y <= 0 || mediaProjection == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        SCREEN_WIDTH = (720f * size.x / size.y).toInt()
+        mediaProjection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() { stopSelf() }
+            override fun onCapturedContentResize(width: Int, height: Int) {
+                if (width <= height || kotlin.math.abs(width * 720f / height - SCREEN_WIDTH) > 3) stopSelf()
+            }
+        }, android.os.Handler(mainLooper))
         setupVirtualDisplay()
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun setupVirtualDisplay() {
@@ -122,8 +138,11 @@ class ScreenCaptureService : Service() {
                 bitmap
             }
 
-            _latestBitmap.value = croppedBitmap
-            croppedBitmap
+            val normalized = Bitmap.createScaledBitmap(croppedBitmap, 1612, 720, true)
+            if (normalized !== croppedBitmap) croppedBitmap.recycle()
+            if (bitmap !== croppedBitmap) bitmap.recycle()
+            _latestBitmap.value = normalized
+            normalized
         } catch (e: Exception) {
             Log.e(TAG, "Gagal capture screen", e)
             null
@@ -133,6 +152,10 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        BotService.getInstance()?.stopBot()
+        BotService.stop(this)
+        FloatingWindowService.stop(this)
+        _latestBitmap.value = null
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
