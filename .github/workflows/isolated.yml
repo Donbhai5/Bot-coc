@@ -20,6 +20,7 @@ jobs:
       - run: |
           echo 'b3b59709831da49249182a5172bd7f7f2d4bfad17662c53072922fe4a38e839a  app-debug.apk' | sha256sum -c -
           sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "system-images;android-36;google_apis;x86_64" "emulator"
           echo no | avdmanager create avd -n isolated -k "system-images;android-36;google_apis;x86_64"
           "$ANDROID_HOME/emulator/emulator" -avd isolated -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
