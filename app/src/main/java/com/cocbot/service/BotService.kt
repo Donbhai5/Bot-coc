@@ -108,7 +108,7 @@ class BotService : Service() {
             }
             val home = patch(49,687,'Y') && patch(1470,646,'Y')
             val menu = patch(180,511,'Y') && patch(178,686,'G')
-            val army = patch(1436,591,'G') && patch(1485,134,'R')
+            val army = patch(1280,590,'G') && patch(1485,134,'R')
             val scout = patch(1445,568,'Y') && patch(54,581,'R')
             val result = patch(720,630,'G') && patch(888,630,'G')
             val ready = when (_state.value) {
