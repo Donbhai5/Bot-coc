@@ -28,7 +28,8 @@ class LootScanner {
 
         // Koordinat area loot di layar scouting (landscape 1612x720)
         // "Rampasan Tersedia" muncul di kiri atas saat scouting
-        val REGION_LOOT = Rect(0, 60, 280, 220)
+        val REGION_LOOT = Rect(74, 71, 252, 165)
+        val REGION_RESULT = Rect(610, 330, 855, 426)
     }
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -36,18 +37,18 @@ class LootScanner {
     /**
      * Scan loot dari screenshot layar scouting
      */
-    suspend fun scanLoot(screenshot: Bitmap): LootData = suspendCancellableCoroutine { cont ->
+    suspend fun scanLoot(screenshot: Bitmap, result: Boolean = false): LootData = suspendCancellableCoroutine { cont ->
         try {
-            // Crop area loot
+            val region = if (result) REGION_RESULT else REGION_LOOT
             val cropped = Bitmap.createBitmap(
                 screenshot,
-                REGION_LOOT.left,
-                REGION_LOOT.top,
-                REGION_LOOT.width(),
-                REGION_LOOT.height()
+                region.left,
+                region.top,
+                region.width(),
+                region.height()
             )
 
-            val image = InputImage.fromBitmap(cropped, 0)
+            val image = InputImage.fromBitmap(Bitmap.createScaledBitmap(cropped, cropped.width * 2, cropped.height * 3, true), 0)
             recognizer.process(image)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text
@@ -74,7 +75,7 @@ class LootScanner {
         val numbers = mutableListOf<Long>()
 
         // Cari semua angka (termasuk yang ada spasi/titik/koma sebagai separator ribuan)
-        val pattern = Regex("""[\d][\d\s.,]{2,}[\d]""")
+        val pattern = Regex("""[0-9][0-9 .,]*[0-9]""")
         val matches = pattern.findAll(text)
 
         for (match in matches) {
@@ -85,7 +86,7 @@ class LootScanner {
                 .trim()
             try {
                 val num = clean.toLong()
-                if (num in 100..99_999_999) {
+                if (num in 0..99_999_999) {
                     numbers.add(num)
                 }
             } catch (e: NumberFormatException) {
