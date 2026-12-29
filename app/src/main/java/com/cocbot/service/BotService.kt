@@ -73,6 +73,7 @@ class BotService : Service() {
          BotLogger.system("Bot dilanjutkan") }
 
     private suspend fun loop() {
+        var misses = 0
         while (currentCoroutineContext().isActive) {
             if (paused) { delay(1000); continue }
 
@@ -87,7 +88,47 @@ class BotService : Service() {
             if (ss == null) { BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
 
             // Cek obstacle dulu setiap cycle
-            handleObstacles(ss, acc)
+            // Coordinates below refer to the normalized 1612 x 720 landscape frame.
+            fun patch(x: Int, y: Int, kind: Char): Boolean {
+                var hits = 0
+                for (i in -16..16 step 2) for (j in -7..7) {
+                    val p = ss.getPixel(x+i,y+j)
+                    val r = p shr 16 and 255
+                    val g = p shr 8 and 255
+                    val b = p and 255
+                    val ok = when(kind) {
+                        'Y' -> r > 175 && g in 108..235 && b < 115 && r > g
+                        'G' -> g > 155 && g > r+12 && g > b+40
+                        'R' -> r > 150 && g < 110 && b < 115
+                        else -> false
+                    }
+                    if (ok) hits++
+                }
+                return hits >= 70
+            }
+            val home = patch(49,687,'Y') && patch(1470,646,'Y')
+            val menu = patch(180,511,'Y') && patch(178,686,'G')
+            val army = patch(1436,591,'G') && patch(1485,134,'R')
+            val scout = patch(1445,568,'Y') && patch(54,581,'R')
+            val result = patch(720,630,'G') && patch(888,630,'G')
+            val ready = when (_state.value) {
+                BotState.CHECKING_HOME, BotState.COLLECTING, BotState.OPENING_ATTACK -> home
+                BotState.FINDING_MATCH -> menu
+                BotState.SEARCHING -> army || scout
+                BotState.SCOUTING, BotState.DEPLOYING_TROOPS -> scout
+                BotState.READING_RESULT, BotState.RETURNING_HOME -> result
+                else -> true
+            }
+            if (!ready) {
+                if (++misses >= 12) {
+                    BotLogger.warning("Unexpected screen at " + _state.value + ". Paused.")
+                    pauseBot()
+                    return
+                }
+                delay(500)
+                continue
+            }
+            misses = 0
 
             when (_state.value) {
                 BotState.IDLE -> _state.value = BotState.CHECKING_HOME
@@ -95,10 +136,13 @@ class BotService : Service() {
                 BotState.COLLECTING -> doCollect(ss, acc)
                 BotState.OPENING_ATTACK -> doOpenAttack(acc)
                 BotState.FINDING_MATCH -> doFindMatch(acc)
-                BotState.SEARCHING -> doSearching()
+                BotState.SEARCHING -> {
+                    if (army && !acc.tap(1364f,590f)) { pauseBot(); return }
+                    doSearching()
+                }
                 BotState.SCOUTING -> doScouting(ss, acc)
                 BotState.DEPLOYING_TROOPS -> doDeployTroops(acc)
-                BotState.WAITING_BATTLE -> doWaitBattle(ss, acc)
+                BotState.WAITING_BATTLE -> if (result) _state.value = BotState.READING_RESULT else doWaitBattle(ss, acc)
                 BotState.READING_RESULT -> doReadResult(ss, acc)
                 BotState.RETURNING_HOME -> doReturnHome(acc)
                 BotState.UPGRADING_WALL -> doUpgradeWall(ss, acc)
@@ -159,7 +203,7 @@ class BotService : Service() {
 
     private suspend fun doFindMatch(acc: AccessibilityBot) {
         BotLogger.menu("Memulai Cari Lawan Tanding...")
-        acc.tap(BotConfig.BTN_FIND_MATCH)
+        acc.tap(311f,505f)
         delay(BotConfig.delayMatchLoad)
         nextTaps = 0
         _state.value = BotState.SEARCHING
@@ -175,6 +219,11 @@ class BotService : Service() {
         if (BotConfig.enableLootFilter) {
             BotLogger.info("Memindai loot lawan...")
             val ld = loot.scanLoot(ss)
+            if (ld.gold == 0L && ld.elixir == 0L && ld.darkElixir == 0L) {
+                BotLogger.warning("Unreadable loot. Paused.")
+                pauseBot()
+                return
+            }
             _loot.value = ld
             BotLogger.scan("Loot: $ld")
 
@@ -189,7 +238,7 @@ class BotService : Service() {
             if (!ok && nextTaps < BotConfig.maxNextTaps) {
                 nextTaps++
                 BotLogger.info("Loot kurang, skip ($nextTaps/${BotConfig.maxNextTaps})")
-                acc.tap(BotConfig.BTN_NEXT)
+                acc.tap(1478f,546f)
                 delay(BotConfig.delayMatchLoad)
                 return
             }
@@ -201,9 +250,6 @@ class BotService : Service() {
         }
 
         nextTaps = 0
-        BotLogger.action("Men-tap Serang! (konfirmasi)")
-        acc.tap(BotConfig.BTN_ATTACK_CONFIRM)
-        delay(BotConfig.delayMenuLoad)
         _state.value = BotState.DEPLOYING_TROOPS
     }
 
@@ -244,21 +290,9 @@ class BotService : Service() {
         val elapsed = (System.currentTimeMillis() - battleStart) / 1000
         BotLogger.wait("Menunggu battle... ${elapsed}s")
 
-        if (tmgr.isVisible(ss, Template.BATTLE_RESULT)) {
-            BotLogger.info("Battle selesai!")
-            _state.value = BotState.READING_RESULT
-            return
-        }
-        if (tmgr.isVisible(ss, Template.BTN_RETURN_HOME)) {
-            BotLogger.info("Return home terdeteksi!")
-            _state.value = BotState.READING_RESULT
-            return
-        }
         if (elapsed > BotConfig.waitBattleSeconds) {
-            BotLogger.warning("Timeout, surrender...")
-            acc.tap(BotConfig.BTN_END_BATTLE); delay(1500)
-            acc.tap(BotConfig.BTN_OKAY); delay(2000)
-            _state.value = BotState.READING_RESULT
+            BotLogger.warning("Result not recognized. Paused.")
+            pauseBot()
             return
         }
         delay(BotConfig.delayBattleCheck.toLong())
@@ -266,17 +300,12 @@ class BotService : Service() {
 
     private suspend fun doReadResult(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
         BotLogger.info("Memindai statistik loot dari layar Battle Result...")
-        val ld = loot.scanLoot(ss)
+        val ld = loot.scanLoot(ss, result = true)
         val result = FarmResult(matchNum, ld.gold, ld.elixir, ld.darkElixir)
         val sess = _session.value; sess.addResult(result); _session.value = sess
         BotLogger.rekap("Pertandingan #$matchNum -> G:+${"%,d".format(ld.gold)} E:+${"%,d".format(ld.elixir)} DE:+${ld.darkElixir}")
 
-        // Tap return home, retry beberapa kali
-        repeat(3) {
-            acc.tap(BotConfig.BTN_RETURN_HOME)
-            delay(800)
-        }
-        delay(BotConfig.randomDelay())
+        acc.tap(806f,620f)
         BotLogger.info("Selesai serang. Counter saat ini: $matchNum")
         BotLogger.wait("Menunggu 3 detik di Home sebelum langkah selanjutnya...")
         delay(3000)
@@ -284,7 +313,7 @@ class BotService : Service() {
     }
 
     private suspend fun doReturnHome(acc: AccessibilityBot) {
-        repeat(3) { acc.tap(BotConfig.BTN_RETURN_HOME); delay(800) }
+        acc.tap(806f,620f)
         delay(3000); _state.value = BotState.CHECKING_HOME
     }
 
