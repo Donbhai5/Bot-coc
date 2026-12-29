@@ -649,7 +649,10 @@ class MainActivity : AppCompatActivity() {
             val bitmap = BitmapFactory.decodeStream(inputStream)
             inputStream.close()
 
-            // Simpan ke external files dir
+            if (templateName.endsWith("_col.png") && (bitmap.width !in 12..120 || bitmap.height !in 12..120)) {
+                Toast.makeText(this, "Use a tight 12–120 px collector crop from a 1612 × 720 frame", Toast.LENGTH_LONG).show()
+                return
+            }
             val dir = File(getExternalFilesDir(null), "templates")
             dir.mkdirs()
             val file = File(dir, templateName)

@@ -41,8 +41,15 @@ class TemplateManager(private val context: Context) {
     private fun load(template: Template): Bitmap? {
         cache[template]?.let { return it }
         return try {
-            val bmp = context.assets.open("templates/${template.fileName}")
-                .use { android.graphics.BitmapFactory.decodeStream(it) }
+            val path = "templates/${template.fileName}"
+            val custom = java.io.File(context.getExternalFilesDir(null), path)
+            val bmp = if (custom.isFile) {
+                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(custom.path, opts)
+                if (opts.outWidth !in 12..120 || opts.outHeight !in 12..120) return null
+                android.graphics.BitmapFactory.decodeFile(custom.path)
+            } else context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) }
+            if (bmp == null) return null
             cache[template] = bmp
             bmp
         } catch (e: Exception) {
