@@ -405,6 +405,31 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, 16)
         })
 
+        val prefs=getSharedPreferences("deployment",0)
+        val custom=CheckBox(this).apply {
+            text="Use five-slot Lenovo layout instead of side settings"
+            setTextColor(Color.WHITE); isChecked=prefs.getBoolean("custom",false)
+        }
+        ll.addView(custom)
+        ll.addView(sectionHeader("Set counts in current bar order • skip with 0 • slot 5 is King"))
+        val fields=listOf(6,4,29,13,1).mapIndexed { index,default ->
+            inputRow(ll, "Slot "+(index+1),prefs.getInt("slot$index",default).toString())
+        }
+        ll.addView(Button(this).apply {
+            text="Save deployment"
+            setOnClickListener {
+                val values=fields.map { it.text.toString().toIntOrNull() ?: -1 }
+                if(values.any { it !in 0..100 } || values.last()>1 || values.sum() !in 1..200) {
+                    Toast.makeText(this@MainActivity,"Use 1–200 total and 0 or 1 King",Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val e=prefs.edit().putBoolean("custom",custom.isChecked)
+                values.forEachIndexed { i,n -> e.putInt("slot$i",n) }
+                e.apply()
+                text="Deployment saved"
+            }
+        })
+        ll.addView(sectionHeader("Reference images only • no automatic troop identification"))
         // TROOPS
         ll.addView(sectionHeader("⚔️ TROOPS"))
         ll.addView(armySlotRow(listOf("Troop 1", "Troop 2", "Troop 3", "Troop 4")))

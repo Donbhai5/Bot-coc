@@ -51,4 +51,55 @@ jobs:
           name: coc-bot-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
-          
+
+      - name: Android 16 offline Jobs screen smoke test
+        if: github.event_name == 'push'
+        timeout-minutes: 10
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk .
+          sudo chown "$USER" /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sdkmanager "system-images;android-36;default;x86_64" "emulator"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n isolated -k "system-images;android-36;default;x86_64"
+          find "$HOME" -name isolated.ini -print 2>/dev/null || true
+          if [ ! -f "$ANDROID_AVD_HOME/isolated.ini" ]; then
+            export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -name isolated.ini -print -quit 2>/dev/null)")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -no-metrics -memory 2048 -cores 2 -avd isolated -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          timeout 150 adb wait-for-device || { tail /tmp/emu.log; exit 1; }
+          for i in {1..60}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
+          tail /tmp/emu.log
+          adb shell getprop sys.boot_completed
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell ip route
+          adb shell wm size 1840x2944
+          adb shell input keyevent 82
+          for apk in app-debug.apk; do
+          echo "Testing $apk"
+          adb install "$apk"
+          adb logcat -c
+          adb shell am start -W -n com.cocbot/.MainActivity
+          sleep 5
+          adb shell uiautomator dump /sdcard/ui.xml
+          adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+          xy=$(python -c 'import xml.etree.ElementTree as ET,re; n=next(x for x in ET.parse("/tmp/ui.xml").iter("node") if x.get("text","").upper()=="JOBS"); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds")));print((a+c)//2,(b+d)//2)')
+          adb shell input tap $xy
+          sleep 2
+          adb shell uiautomator dump /sdcard/jobs.xml
+          adb exec-out cat /sdcard/jobs.xml | grep -q 'VILLAGE JOBS'
+          sleep 10
+          adb shell pidof com.cocbot
+          adb shell dumpsys activity services com.cocbot
+          adb shell cmd appops get com.cocbot
+          adb shell run-as com.cocbot ls -la
+          adb logcat -b crash -d
+          adb shell am force-stop com.cocbot
+          adb uninstall com.cocbot
+          done

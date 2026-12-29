@@ -96,26 +96,10 @@ class AccessibilityBot : AccessibilityService() {
      * Screen COC 720x1612, area game kira-kira tengah layar
      */
     suspend fun deployAllSides(troopsPerSide: Int = 5) {
-        val margin = 80f
-
-        // Top side
-        Log.d(TAG, "[ACTION] Deploy sisi atas")
-        deployTroops(troopsPerSide, 200f, margin, 520f, margin + 50f)
-        delay(200)
-
-        // Bottom side
-        Log.d(TAG, "[ACTION] Deploy sisi bawah")
-        deployTroops(troopsPerSide, 200f, 900f, 520f, 950f)
-        delay(200)
-
-        // Left side
-        Log.d(TAG, "[ACTION] Deploy sisi kiri")
-        deployTroops(troopsPerSide, margin, 300f, margin + 50f, 700f)
-        delay(200)
-
-        // Right side
-        Log.d(TAG, "[ACTION] Deploy sisi kanan")
-        deployTroops(troopsPerSide, 620f, 300f, 670f, 700f)
+        deployTroops(troopsPerSide,450f,110f,1100f,145f)
+        deployTroops(troopsPerSide,450f,515f,1100f,555f)
+        deployTroops(troopsPerSide,250f,210f,300f,460f)
+        deployTroops(troopsPerSide,1280f,210f,1330f,460f)
     }
 
     private suspend fun performGesture(
@@ -123,7 +107,7 @@ class AccessibilityBot : AccessibilityService() {
         endX: Float, endY: Float,
         duration: Long
     ): Boolean = suspendCancellableCoroutine { cont ->
-        if (!gameVisible() || BotService.getInstance()?.inputEnabled() != true ||
+        if (startX !in 0f..1611f || endX !in 0f..1611f || startY !in 0f..719f || endY !in 0f..719f || !gameVisible() || BotService.getInstance()?.inputEnabled() != true ||
             ScreenCaptureService.getInstance() == null) {
             cont.resume(false)
             return@suspendCancellableCoroutine

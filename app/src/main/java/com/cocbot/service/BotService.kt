@@ -283,7 +283,20 @@ class BotService : Service() {
         BotLogger.antibot("Jeda organik: ${String.format("%.3f", pre/1000.0)} detik...")
         delay(pre)
         BotLogger.action("Deploy pasukan ke 4 sisi")
-        when (BotConfig.attackStrategy) {
+        val prefs=getSharedPreferences("deployment",0)
+        if(prefs.getBoolean("custom",false)) {
+            val slots=listOf(230f,344f,457f,570f,695f)
+            for((i,x) in slots.withIndex()) {
+                val n=prefs.getInt("slot$i",0)
+                if(n==0) continue
+                if(!acc.tap(x,663f)) { pauseBot(); return }
+                delay(180)
+                repeat(n) { k ->
+                    if(!acc.tap(1030f+(k%7)*18f,493f-(k%7)*12f)) { pauseBot(); return }
+                    delay(90)
+                }
+            }
+        } else when (BotConfig.attackStrategy) {
             AttackStrategy.ALL_SIDES -> acc.deployAllSides(BotConfig.troopsPerSide)
             AttackStrategy.TOP_BOTTOM -> deployTopBottom(acc)
             AttackStrategy.LEFT_RIGHT -> deployLeftRight(acc)
