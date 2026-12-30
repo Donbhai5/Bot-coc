@@ -389,6 +389,9 @@ class BotService : Service() {
         BotLogger.action("Deploy pasukan ke 4 sisi")
         val prefs=getSharedPreferences("deployment",0)
         if(prefs.getBoolean("custom",false)) {
+            val pattern=prefs.getInt("pattern",0).coerceIn(0,2)
+            val pace=prefs.getInt("pace",90).coerceIn(90,600).toLong()
+            var drops=0
             val slots=listOf(230f,344f,457f,570f,695f)
             for((i,x) in slots.withIndex()) {
                 val n=prefs.getInt("slot$i",0)
@@ -406,8 +409,15 @@ class BotService : Service() {
                         if(!valid){ BotLogger.warning("Deployment interrupted"); pauseBot(); return }
                     }
                     val offset=if(outside) 120f else 0f
-                    if(!acc.tap(1030f+offset+(k%7)*18f,493f-(k%7)*12f)) { pauseBot(); return }
-                    delay(90)
+                    val index=if(pattern==2) k/2 else k
+                    val count=if(pattern==2) (n+1)/2 else n
+                    val t=if(count<=1) 0.5f else (index%count).toFloat()/(count-1)
+                    val right=if(pattern==0) 1030f+offset+(k%7)*18f else 980f+270f*t+offset
+                    val px=if(pattern==2 && drops%2==1) 1612f-right else right
+                    val py=if(pattern==0) 493f-(k%7)*12f else 521f-132f*t
+                    if(!acc.tap(px,py)) { pauseBot(); return }
+                    drops++
+                    delay(pace)
                 }
             }
         } else when (BotConfig.attackStrategy) {

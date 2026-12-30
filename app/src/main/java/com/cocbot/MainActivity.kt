@@ -467,6 +467,20 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE); isChecked=prefs.getBoolean("custom",false)
         }
         ll.addView(custom)
+        ll.addView(sectionHeader("Lenovo deployment • fixed camera and troop order"))
+        val pattern=RadioGroup(this)
+        val saved=prefs.getInt("pattern",0).coerceIn(0,2)
+        listOf("Original short line","One long line • lower right","Alternate lower right and lower left").forEachIndexed { i,label ->
+            val radio=RadioButton(this).apply {
+                id=android.view.View.generateViewId()
+                text=label
+                setTextColor(Color.WHITE)
+            }
+            pattern.addView(radio)
+            radio.isChecked=i==saved
+        }
+        ll.addView(pattern)
+        val pace=inputRow(ll,"Pause between drops in ms (90–600)",prefs.getInt("pace",90).toString())
         ll.addView(sectionHeader("Set counts in current bar order • skip with 0 • slot 5 is King"))
         val fields=listOf(6,4,29,13,1).mapIndexed { index,default ->
             inputRow(ll, "Slot "+(index+1),prefs.getInt("slot$index",default).toString())
@@ -479,7 +493,10 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity,"Use 1–200 total and 0 or 1 King",Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
-                val e=prefs.edit().putBoolean("custom",custom.isChecked)
+                val ms=pace.text.toString().toIntOrNull()
+                if(ms==null || ms !in 90..600){ pace.error="90–600"; return@setOnClickListener }
+                val selected=(0..2).firstOrNull { pattern.getChildAt(it).id==pattern.checkedRadioButtonId } ?: return@setOnClickListener
+                val e=prefs.edit().putBoolean("custom",custom.isChecked).putInt("pattern",selected).putInt("pace",ms)
                 values.forEachIndexed { i,n -> e.putInt("slot$i",n) }
                 e.apply()
                 text="Deployment saved"
