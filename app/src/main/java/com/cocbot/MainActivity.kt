@@ -45,11 +45,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var expectedMode: Int? = null
     private val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val data = result.data ?: return@registerForActivityResult
+            val expected=expectedMode ?: return@registerForActivityResult
+            expectedMode=null
+            if(Jobs(this).p.getInt("tower",0)!=expected) return@registerForActivityResult
             BotService.start(this)
             ScreenCaptureService.start(this, result.resultCode, data)
 
@@ -59,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         BotConfig.load(this)
+        Jobs(this).p.edit().remove("tower").apply()
         setContentView(buildUI())
         observeBot()
     }
@@ -83,7 +88,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "v2.2"
+                text = "v2.3"
                 textSize = 11f
                 setTextColor(Color.parseColor("#888888"))
             })
@@ -129,6 +134,24 @@ class MainActivity : AppCompatActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if(uri!=null && teaching>=0) Jobs(this).teach(this,uri,teaching) { showJobs() }
     }
+    private val plannerPicker=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null) lifecycleScope.launch {
+            val p=Jobs(this@MainActivity).p
+            val result=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val o=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                    contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it,null,o) }
+                    require(o.outWidth in 800..5000 && o.outHeight in 400..3200 && o.outWidth>o.outHeight)
+                    val src=contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it)!! }
+                    val b=Bitmap.createScaledBitmap(src,1612,720,true)
+                    if(src!==b) src.recycle()
+                    try { Tower.plan(b,p.getInt("pg",0),p.getInt("pe",0),p.getInt("pr",0),p.getInt("po",0)) }
+                    finally { b.recycle() }
+                }.getOrElse { "Unable to read this screenshot. Choose a landscape PNG." }
+            }
+            android.app.AlertDialog.Builder(this@MainActivity).setTitle("Upgrade suggestions").setMessage(result).setPositiveButton("Close",null).show()
+        }
+    }
     private fun showJobs() {
         tabContent.removeAllViews()
         val j=Jobs(this)
@@ -150,6 +173,27 @@ class MainActivity : AppCompatActivity() {
             option.setOnClickListener { j.p.edit().putInt("tower",i).apply() }
         }
         col.addView(group)
+        col.addView(sectionHeader("Offline planner • no taps or screen sharing"))
+        val gold=inputRow(col,"Available gold",j.p.getInt("pg",0).toString())
+        val elixir=inputRow(col,"Available elixir",j.p.getInt("pe",0).toString())
+        val reserve=inputRow(col,"Keep this much of each resource (planner only)",j.p.getInt("pr",10000).toString())
+        val sort=Spinner(this).apply {
+            adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Laboratory and army first","Cheapest first","Most expensive first"))
+            setSelection(j.p.getInt("po",0))
+        }
+        col.addView(sort)
+        col.addView(Button(this).apply {
+            text="Review a builder list screenshot"
+            setOnClickListener {
+                val v=listOf(gold,elixir,reserve).map { it.text.toString().toIntOrNull() ?: -1 }
+                if(v.any { it !in 0..99999999 }) {
+                    Toast.makeText(this@MainActivity,"Enter whole numbers from 0 to 99999999",Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                j.p.edit().putInt("pg",v[0]).putInt("pe",v[1]).putInt("pr",v[2]).putInt("po",sort.selectedItemPosition).apply()
+                plannerPicker.launch("image/*")
+            }
+        })
         val rest=inputRow(col,"Rest between completed battles (minutes, 0–60)",j.p.getInt("rest",0).toString())
         col.addView(Button(this).apply {
             text="Save rest interval"
@@ -820,7 +864,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Choose app") { _, _ -> projectionLauncher.launch(pm.createScreenCaptureIntent()) }
+            .setPositiveButton("Choose app") { _, _ -> expectedMode=choice; projectionLauncher.launch(pm.createScreenCaptureIntent()) }
             .show()
     }
 

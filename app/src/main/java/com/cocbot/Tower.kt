@@ -48,6 +48,60 @@ object Tower {
         }
         return count>=40
     }
+    private data class Candidate(val label:String,val amount:Int,val elixir:Boolean,val cy:Int,val nameMark:Mark,val priceMark:Mark)
+    private val options=listOf(
+        Candidate("Laboratory",50000,true,463,Mark(1172,434,150,17,"AAAAAAAAAAAAAAAIAAAAAAAAAMADAAAAAwAAABg+fH7uffn78yMBzNzcw4xzZzxh2Zub8zGOb8cPvz8/d34w/ZhgAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,454,108,18,"AAAAAAAAAAHx8B8Pj4AGD+D+/38AGHODO53MAD3ODO53OAA3ODO53OAHj8D8fj8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Army Camp",250000,true,526,Mark(1172,497,150,17,"AAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAD4AAAAA3P3vdg4PnOfgO5m/54HAO/zMB/Pn/GA4N3/Zgcds2YwH7u274AAAAAAAAEAAYAAAAAAAAAAACAAA=="),Mark(1462,517,108,18,"AAAAAAAAAPnw4AYHA4BmD+D+f38DmHODO53MPH3ODO53OMA3ODO53OPnj8D8fn8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Barracks",270000,true,590,Mark(1172,561,150,17,"AAAAAAAAAAAAB/AAAAAAMAAAAO58/Pj4diHAAB+B2ZmDuMzgAAO5+zMz9h8eAABzM3587sPwYAAP5+zMz99meAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,581,108,18,"AAAAAAAAAP3z8D8fj8Bx3ODO53MDhnODO53OODnODO53OP3DODO53cAAD8D8fj4AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Elixir Collector",700,false,90,Mark(1172,62,150,17,"AAAAAAAAAAAAB+7AGAAPAGYAAOHBmD4Hg4zBwZ47Pmbg4d2Z24OHY4zcGDOzP3Bw7HmfA4Z2Zg4P3ZmzcD78zPj4AAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,81,108,18,"AAAAAAAAAAAAAA+DAYAAAAAGfz8AAAAAOY3OAAAAAcY3OAAAAAYZ3OAAAAA4fz8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Elixir Storage",100000,false,153,Mark(1172,125,150,17,"AAAAAAAAAAAAB+7AGAAPGAAAAOHBmD4HgwMfDx47Pmbg4fu7MHOHY4zcH4xnZj5w7HmfAHGM78zP3ZmzcHww+Zn4AAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,144,108,18,"AAAAAAAAADBAIAIBAAHfz+D+fz8Hc7GDGY3OHc7GDGY3OHc7GDGZ3ODfz+D+fz8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Air Defense",210000,false,216,Mark(1172,188,150,17,"AAAAAAAAAAAAA+MAD/AB4AAAAH4PwOceMHnMeIzNnBzsz5m9uHO5uwOd+Mf3985/t+BzsBjg3h2cdswP48MHmd4YAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,207,108,18,"AAAAAAAAAB8x8B8Ph8AMz+D+f3+AczGDGY3OBwzGDGY3OBgzODGZ3OB8z+D+fj8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Mortar",90000,false,279,Mark(1172,251,150,17,"AAAAAAAAAAAABxwAAGAAAAAAAPePHwx8/AAAAB/3N3fh2YAAAAP25u4x+zAAAABs3N+Gc34AAAAMmfO4x+zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,270,108,18,"AAAAAAAAAAHx8B8Ph8AOz+D+f3+AOzGDGY3OAP7GDGY3OAAzODGZ3OAHj+D+fj8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Archer Tower",70000,false,341,Mark(1172,313,150,17,"AAAAAAAAAAAAAAAAAAAAAAAAAH4AAAgAAH8AAA3NzzM/dwGP7OOZm4fmbOAxzf5/vnDMwfgGOZ/Mdu/ZnzMAw/OYAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,332,108,18,"AAAAAAAAAABwAAAAAAAA7+D+fz8ABzGDGY3OABjGDGY3OADjGDGY3OADD+D+fz8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Cannon",60000,false,404,Mark(1172,376,150,17,"AAAAAAAAAAAAAEAAAAAAAAAOAPwAAAAAAAAG4BwHe3k/OYNgHAMB7+/mZ7B4DwBgzb28zL4PA4AP37Ozn5PBsH4AAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,395,108,18,"AAAAAAAAAABwAAAAAAAPD+D+fz8AMDGDGZ3OAP7GDGY3OAMzGDGY3OAPz+D+fz8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Bomb",1000,false,467,Mark(1172,439,150,17,"AAAAAAAAAAAAB/AAAMAAA+AAAOYcM5gDMA4AAB2OzvPgPgHAAAP5mf5mB4HgAABzs27cwPAwAAAP5+yZ+DMHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,458,108,18,"AAAAAAAAAAAAGAIBAQAAAOD+fz8AAAGDGY3OAAAGDGY3OAAAGDGZ3OAAAGD+fz8AAAAAAAAAAAAAAAAAAA==")),
+        Candidate("Wall",20000,false,530,Mark(1172,502,150,17,"AAAAAAAAAAAABmYAzAAD58AAAM7PGYMwDsAAAB/YMzA+A5gAAAP/PmYHgGPwAAA97MzA8BgMAAAHOfmYMwcPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,521,108,18,"AAAAAAAAAADwAAAAAAAA7+D+fz8AA7GDGY3OAHjGDGY3OAGDGDGY3OAH7+D+fz8AAAAAAAAAAAAAAAAAAA==")),
+    )
+    fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int):String {
+        if(lab.near(b) && lock.near(b)) return "Research locked • upgrade your Laboratory first."
+        if(!panel.near(b)) return "Choose a full landscape Buildings & Heroes screenshot."
+        if(!builders.near(b,7)) return "Could not verify two free builders. Check again later."
+        val seen=options.filter { item ->
+            (85..608).any { y ->
+                val shift=y-item.cy
+                val px=b.getPixel(1584,y)
+                val currency=if(item.elixir) Color.blue(px)>175 && Color.red(px)>110 && Color.green(px)<115
+                    else Color.red(px)>220 && Color.green(px)>150 && Color.blue(px)<115
+                currency && item.nameMark.at(b,shift,9) && item.priceMark.at(b,shift,7)
+            }
+        }
+        val list=when(order) {
+            1 -> seen.sortedBy { it.amount }
+            2 -> seen.sortedByDescending { it.amount }
+            else -> seen
+        }
+        var goldLeft=g
+        var pinkLeft=e
+        var free=2
+        val lines=mutableListOf<String>()
+        for(item in list) {
+            val wallet=if(item.elixir) pinkLeft else goldLeft
+            val cost=item.amount
+            val unit=if(item.elixir) "elixir" else "gold"
+            val tag=when {
+                wallet-cost<reserve -> "Hold"
+                free==0 -> "Later"
+                else -> {
+                    if(item.elixir) pinkLeft-=cost else goldLeft-=cost
+                    free--
+                    "Pick "+(2-free)
+                }
+            }
+            lines.add("$tag • ${item.label} • $cost $unit")
+        }
+        if(lines.isEmpty()) return "No calibrated upgrade and price matched. No action taken."
+        return lines.joinToString("\n")+"\nEstimated remaining • $goldLeft gold / $pinkLeft elixir\nOnly recognized rows on this page count. Verify prices in game."
+    }
     private fun findRow(b:Bitmap):Int {
         for(d in -248..260) if(row.at(b,d) && price.at(b,d,8) && gold(b,1584,341+d)) return 323+d
         return -1
