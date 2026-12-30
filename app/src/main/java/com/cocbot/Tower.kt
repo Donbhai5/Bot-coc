@@ -106,7 +106,7 @@ object Tower {
         for(d in -248..260) if(row.at(b,d) && price.at(b,d,8) && gold(b,1584,341+d)) return 323+d
         return -1
     }
-    suspend fun run(acc:AccessibilityBot,spend:Boolean) {
+    suspend fun run(acc:AccessibilityBot,spend:Boolean,onSent:()->Unit={}) {
         var stage=0
         var scrolls=0
         var last=""
@@ -140,7 +140,7 @@ object Tower {
                 action=="Upgrade" -> { stage=3; acc.tap(806f,580f) }
                 action=="Confirm" -> {
                     if(!spend) BotLogger.system("Preview complete. No confirmation sent.")
-                    else if(acc.tap(1165f,623f)) BotLogger.system("One 70,000 gold confirmation sent. Check builder status.")
+                    else if(acc.tap(1165f,623f)) { onSent(); BotLogger.system("One 70,000 gold confirmation sent. Check builder status.") }
                     return
                 }
                 else -> { BotLogger.warning("Stopped at "+action); return }

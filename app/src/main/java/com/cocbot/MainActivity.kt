@@ -163,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         })
         col.addView(sectionHeader("Lenovo • Archer Tower 4 → 5 • needs 2/2 free builders"))
         val group=RadioGroup(this)
-        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold").forEachIndexed { i,label ->
+        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold","Confirm once • 70,000 gold then farm (disable other jobs)").forEachIndexed { i,label ->
             val option=RadioButton(this).apply {
                 text=label; setTextColor(Color.WHITE)
                 id=android.view.View.generateViewId()
@@ -859,7 +859,11 @@ class MainActivity : AppCompatActivity() {
         val jobs=Jobs(this)
         val selected=jobs.names.indices.filter { jobs.p.getBoolean("enabled$it",false) }.map { jobs.names[it] }
         val choice=jobs.p.getInt("tower",0)
-        val mode=if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
+        if(choice==3 && (selected.isNotEmpty() || BotConfig.collectOnly)){
+            android.widget.Toast.makeText(this,"Disable other jobs and Collect only before combined farming",android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val mode=if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")

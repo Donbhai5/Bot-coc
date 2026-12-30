@@ -79,12 +79,47 @@ class BotService : Service() {
         p.edit().putLong(key, p.getLong(key, 0L) + amount).apply()
     }
 
+    // Normalized 1612 x 720 samples from Lenovo recording and Return Home still.
+    private class Glyph(val x:Int,val y:Int,val w:Int,val h:Int,data:String,val red:Boolean) {
+        val bits=android.util.Base64.decode(data,0)
+        fun ok(frame:android.graphics.Bitmap):Boolean {
+            val limit=((w+1)/2)*((h+1)/2)*7/100
+            var errors=0
+            var n=0
+            for(j in 0 until h step 2) for(i in 0 until w step 2) {
+                val p=frame.getPixel(x+i,y+j)
+                val r=p shr 16 and 255
+                val g=p shr 8 and 255
+                val b=p and 255
+                val hit=if(red) r>145 && g<90 && b<90 else r<100 && g<100 && b<100
+                val target=(bits[n/8].toInt() and (128 shr (n%8)))!=0
+                if(hit!=target && ++errors>limit) return false
+                n++
+            }
+            return true
+        }
+    }
+    private val findMark=Glyph(207,474,208,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQCQAACAAABQAACAAAAAAAAAgAAAQAAAAAABD5gACIACACAAIBgAAAEIIwCAAgAAICAQEEABCAIAggIAACA4cPAADwgCGIAAAQhAOIEAAAgYghCAIAEIRiCAAMAAGIMAgAABkEAggABA8P99/4P+D/f/54//eGAAAH8B8A4AHgAADxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",false)
+    private val armyMark=Glyph(1320,572,150,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAEgQAAAQAAEAAAEAgAhCAARhAIB8IeAYAAAAOHw4BCAGAAAgAAAAGIAATgAAeAAAIBAIgAAADwAABAPBGIAAHh54PH/f/f8AAAAAAAAAAAAAAAAAAAAAAAAAAA",false)
+    private val nextMark=Glyph(1455,513,104,32,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAABACBAACGAMIQAgAAQYoBACAABAAwLh4AQEABAuEABAQfoCAAAGBAFCEAAAt/wQcAIAefn/ffHgAAAAAAAAA=",false)
+    private val claimMark=Glyph(720,604,220,32,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgiAIAAAAQAAAAAAAAAAIoQAEQACAQAAGQAAAQ+IBiGAEYQCMYgABFAEPi4QgABGEIgAfCMIABEIwAIAAQDAEAEAgCMAQiIQAAAEAwPABGIBDAEAiABEQBEEBwQQCIYBBwIwGRmARhgQEOAjDAQP////+8D3/8++///f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",false)
+    private val giftMark=Glyph(684,515,246,26,"AAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAPAAAASOAADAEAAICAAAAfAAAACRAAAQAgABAQAAADAAAAAiIFBCAniEOOhgAeEhwKCgRAxEQMAmQxpiABAYiIjIyJ+cgfnIwBIMTnJwOTnBGAOSkDk5AQIAOc5ORyXiIyJicgYlIwBAMTlIzMS85ARA4MQMpgQBYGUpA8GQgI+P//j/9/+B7/+d4//+H//w/P4P3vfgP//zvPn/wf/AAAAAAAAAAeAAAHAAAAAA=",false)
+    private val goMark=Glyph(690,576,200,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAMAAAAAAAAAPgAAAQAgAAABACAAAgDgARAeABAAEMAAAAAKAAHhwAAAAQAAAAAAoAAAAAAAghB+AAABAACAIAAICAEAYABgGAIMAgAgQcA4BAAH///vfj4e9/f+/8AAAOP4YAHABgAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",false)
+    private val badMark=Glyph(438,192,730,35,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADxwAAAAAAAAAAAADgADgAAA4AAAAOAAAAAAAAAAAAAAPAAAAAAAAAcAAAAAAADzgAAAAAPwAAAAIHAAHAAPxwAAAAcH4AAAH8AIAAAAAeGOAAD+AAA4B+H4AA+D+P844D+fz7v3P8/wAef5/jn/c4H/f5/z/P+fwP+/cD/ec/wH+f4DwD+f5/j+D4c9xwPAHn3fuc/+Af897jnOefgPw57zvPc84Ac9+4H495zgOe57/gA85zng8Hg57jgeD/P+/9544A45/3HOc8eADh/nnee45/A47/wDh/3/Af5/3HAf5/n/f4HBz3HA8HOb937zxwBxzwP8c448AHD/PO89/weBx3fgHDzvAA/zgOOA5z+eA5wOD/v+B/v8z7nz/DgD/n8fw5/x4AOHef8/7+D8D/mfAOHnf4B3n8f8B/nefx7gcD+P4Aff5jjHH8HAD/D84Bx/DgAcOcfx/nAPgD+McAcOOHwDnD4f4D/OcPj/AAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",true)
+    private val winMark=Glyph(702,184,210,44,"AAOP4AAAAAAAB8DgAAAA/4AAAAAAAAB/4AAAABwAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAAAAACCIIIAAIIAAAAAAAAAQRBBAABBAAAAAAAAACAQcY+EIIOAyADwiEAQKDhQAQAGABQAECggDBgwKACAAgAGAAwIMAIEGBgfwAEDgwcDADgBABgMD/wPg8GDgcA4AMAMBgQeB8GgwAHwOAAgDAMCAAIgkGAB3BgAEAYBgPwBEHAwAMYIAAwGAMACIAgAGDAhDAACAwB4ARAGABwcCIQAAf8H//+Pw/////x+AAD/g/f/x+D//f3+PwAAAAAAAAAAAAB4MAAAAAAAAAAAAAAAAAAAAAA==",false)
+    private val backMark=Glyph(752,596,110,76,"AAAAAAAAAAEACIAAAAABCBEACCFAYwGAAiAQQIAgAARGIEAIA44IgEAAMBkAEQGIBCASAAIhEAxwBAgMYjHvv48P9/+8AlAAAAAAAAigAAAAAAARQgEEKBAAIAgAEGAAAEARgAAEIACAIgAAAEABHEICIAeAAiiARkICAAff//9//AAHvHjg4HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////////wA==",false)
+    private val endMark=Glyph(33,552,144,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAIAAAAAABAAAAAAECAACHCAAAICAAECABARAAEDHjEAAPATADEjEgEGABIQAAECEEECB///4f/+8c/8A/yH4P74AAYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",false)
+    private val surrenderMark=Glyph(28,552,154,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAABAAAADwICBABICAgQAAgREiIAQEBMABxIgYMGAiIODAACBESIEBgQMiAD//////////8AOHwZCAgg+BGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",false)
+
     private suspend fun loop() {
         val jobs=Jobs(this)
-        val tower=jobs.p.getInt("tower",0)
+        var tower=jobs.p.getInt("tower",0)
         if(tower!=0 && !jobs.p.edit().remove("tower").commit()) return
         val jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
+        var stable=""
+        var reward=false
         var entered = false
+        matchNum=0
         var failures = 0
         val deadline = android.os.SystemClock.elapsedRealtime() + 30000
         var misses = 0
@@ -124,8 +159,14 @@ class BotService : Service() {
                 return hits >= 70
             }
             if(tower!=0) {
-                Tower.run(acc,tower==2)
-                return
+                ss.recycle()
+                if(tower !in 1..3) return
+                var sent=false
+                Tower.run(acc,tower>=2){ sent=true }
+                if(!sent || tower!=3 || jobsOnly) return
+                tower=0
+                delay(2500)
+                continue
             }
             val home = patch(49,687,'Y') && (patch(1470,646,'Y') || Tower.village(ss))
             if (jobsOnly) {
@@ -133,10 +174,24 @@ class BotService : Service() {
                 if (!jobs.runJobs(acc)) BotLogger.warning("Job interrupted. Check the game.")
                 return
             }
-            val menu = patch(180,511,'Y') && patch(178,686,'G')
-            val army = patch(1280,590,'G') && patch(1485,134,'R')
-            val scout = patch(1445,568,'Y') && patch(54,581,'R')
-            val result = patch(720,630,'G') && patch(888,630,'G')
+            if(reward && !home) {
+                val done=giftMark.ok(ss) && goMark.ok(ss) && patch(690,580,'G')
+                ss.recycle()
+                if(done && stable=="gift"){
+                    if(!acc.tap(800f,588f)) return
+                    reward=false
+                    stable=""
+                } else stable=if(done) "gift" else ""
+                if(++misses>=32){ BotLogger.warning("Finish reward manually. Session stopped."); return }
+                delay(550)
+                continue
+            }
+            if(home) reward=false
+            val menu = findMark.ok(ss) && patch(180,511,'Y') && patch(178,686,'G')
+            val army = armyMark.ok(ss) && patch(1280,590,'G') && patch(1485,134,'R')
+            val scout = nextMark.ok(ss) && endMark.ok(ss) && patch(1445,568,'Y') && patch(54,581,'R')
+            val claim=claimMark.ok(ss) && winMark.ok(ss)
+            val result = (claim || backMark.ok(ss)) && patch(720,630,'G') && patch(888,630,'G')
             val ready = when (_state.value) {
                 BotState.CHECKING_HOME, BotState.COLLECTING, BotState.OPENING_ATTACK -> home
                 BotState.FINDING_MATCH -> menu
@@ -146,6 +201,8 @@ class BotService : Service() {
                 else -> true
             }
             if (!ready) {
+                ss.recycle()
+                stable=""
                 if (++misses >= 12) {
                     BotLogger.warning("Unexpected screen at " + _state.value + ". Paused.")
                     pauseBot()
@@ -155,8 +212,15 @@ class BotService : Service() {
                 continue
             }
             misses = 0
-
-            when (_state.value) {
+            val key=_state.value.toString()+"-"+army+"-"+scout+"-"+claim
+            if(stable!=key && _state.value!=BotState.WAITING_BATTLE){
+                stable=key
+                ss.recycle()
+                delay(350)
+                continue
+            }
+            stable=""
+            try { when (_state.value) {
                 BotState.IDLE -> _state.value = BotState.CHECKING_HOME
                 BotState.CHECKING_HOME -> doCheckHome(acc)
                 BotState.COLLECTING -> doCollect(ss, acc)
@@ -169,13 +233,13 @@ class BotService : Service() {
                 BotState.SCOUTING -> doScouting(ss, acc)
                 BotState.DEPLOYING_TROOPS -> doDeployTroops(acc)
                 BotState.WAITING_BATTLE -> if (result) _state.value = BotState.READING_RESULT else doWaitBattle(ss, acc)
-                BotState.READING_RESULT -> doReadResult(ss, acc)
+                BotState.READING_RESULT -> { reward=claim; doReadResult(ss, acc) }
                 BotState.RETURNING_HOME -> doReturnHome(acc)
                 BotState.UPGRADING_WALL -> return
                 BotState.WAITING_TROOPS -> doWaitTroops()
                 BotState.ERROR -> { BotLogger.error("Recovery..."); delay(5000); _state.value = BotState.CHECKING_HOME }
                 BotState.PAUSED -> delay(1000)
-            }
+            } } finally { ss.recycle() }
             delay(300)
         }
     }
@@ -207,15 +271,49 @@ class BotService : Service() {
         _state.value = if (BotConfig.autoCollect) BotState.COLLECTING else BotState.OPENING_ATTACK
     }
 
+    // 13 by 9 RGB samples, spaced three normalized pixels apart.
+    private val bubbles=listOf(android.util.Base64.decode("l6k+XFtY3eHL4+fO4+fO4+fO4+fO4+fO4+fO4+fO297JRkdErKlGjY9819y519y53uO/YGJLpKUzs7UyfH0lkpWB2N2619y519y5Xl9QwsOj1dq1w8eo//VN6Lww//1M//9O+vRS58YkpqZH2d641dq1oqOJvr6b0dasx6o398k5/+VK/+xJ/+gz/+UZ/+4f9eAtPj4q0NWrn5+Bt7mSytGh58FA17I5/9tI/swm/8kK/9EQ/9kX884nMSwEyM+gmpp5sbOHwsqTZD8B/95LzZsd9b0D9LwD+sAE16AO9sUQICQdwMiSlZZxra5+ucGGfoRcn2gArXgA7LYD8rwG3acBpWAQRS0Av8eKucGGj49oBwYFub+Bs7x7srt6BQcILyQAaFAAGBIALzMkt8F+s7x7u8GDAgMBiaY8VG8dFBwHAAAAhoReKSwbNDYjKCoaU1E5AAAACw8EBQgBZpAo",0),android.util.Base64.decode("ExEP5unN19y51tu31tu31tu319242uG7sr2Yys+t19y55OjNLDEQu72f19y519y519y52+C8VlRLxxGr6x7J5R7NNA4u19y519y5oKGJvL2c09my09myx86nqw2h8SvR8jPs8Dbh8SnX5zHc2d6209myqKiMuLiVzdOn09qsuBPGyzC+72fZ51DX9ZLs8mbj+xnbfYRlzdOnpKSFsbOLxs2baXJRoha3wT+71lLM4lzV41nV6kbW+CHjPEQvxs2bn6B8q62AvsWNrrWCwA/KjDGfvUW80U7H3kjJ5TLB4T3CpKt6vsWNmptymZZvtr+Btr+BipFiUwtQsg2+rRi6vxu5XitcipFitr+Btr+BgH1cR1sanZtvu8KAucF+s7x5pq5wkpljpKxvs715ucF+u8GAl5VrGiIKgq43f49WhX5icZIoDQwKuL58sLl1ub59DAsISkoiKzoSLjwTMEAU",0))
+    private fun bubble(frame:android.graphics.Bitmap,mark:ByteArray):android.graphics.PointF? {
+        val data=IntArray(1612*720)
+        frame.getPixels(data,0,1612,0,0,1612,720)
+        var best=351*36
+        var point:android.graphics.PointF?=null
+        for(y in 90 until 570) candidate@ for(x in 250 until 1350){
+            val mid=data[y*1612+x]
+            if((mid shr 16 and 255)<145) continue
+            var n=0
+            var error=0
+            for(j in -12..12 step 3) for(i in -18..18 step 3){
+                val pixel=data[(y+j)*1612+x+i]
+                for(shift in 16 downTo 0 step 8){
+                    error+=kotlin.math.abs((pixel shr shift and 255)-(mark[n++].toInt() and 255))
+                }
+                if(error>=best) continue@candidate
+            }
+            best=error
+            point=android.graphics.PointF(x.toFloat(),y.toFloat())
+        }
+        return point
+    }
+
     private suspend fun doCollect(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
         BotLogger.info("Auto collect resources...")
-        // Cari dan tap collector yang penuh
-        val goldCol = tmgr.findTemplate(ss, Template.GOLD_COLLECTOR)
-        if (goldCol.found) { if (acc.tap(goldCol.position)) count("taps"); delay(500) }
-        val elixirCol = tmgr.findTemplate(ss, Template.ELIXIR_COLLECTOR)
-        if (elixirCol.found) { if (acc.tap(elixirCol.position)) count("taps"); delay(500) }
-        val darkCol = tmgr.findTemplate(ss, Template.DARK_COLLECTOR)
-        if (darkCol.found) { if (acc.tap(darkCol.position)) count("taps"); delay(500) }
+        for((index,mark) in bubbles.withIndex()){
+            val frame=if(index==0) ss else ScreenCaptureService.getInstance()?.captureScreen() ?: break
+            val point=try { if(Tower.village(frame)) bubble(frame,mark) else null }
+                finally { if(frame!==ss) frame.recycle() }
+            if(point!=null && acc.gameVisible() && acc.tap(point)){
+                count("taps")
+                delay(800)
+            }
+        }
+        val darkFrame=ScreenCaptureService.getInstance()?.captureScreen()
+        if(darkFrame!=null) try {
+            if(Tower.village(darkFrame)){
+                val dark=tmgr.findTemplate(darkFrame,Template.DARK_COLLECTOR)
+                if(dark.found && acc.tap(dark.position)) count("taps")
+            }
+        } finally { darkFrame.recycle() }
         delay(BotConfig.randomDelay())
         if (BotConfig.collectOnly) { pauseBot(); return }
         _state.value = BotState.OPENING_ATTACK
@@ -285,7 +383,7 @@ class BotService : Service() {
 
     private suspend fun doDeployTroops(acc: AccessibilityBot) {
         matchNum++; battleStart = System.currentTimeMillis()
-        val pre = BotConfig.randomDelay()
+        val pre = 200L
         BotLogger.antibot("Jeda organik: ${String.format("%.3f", pre/1000.0)} detik...")
         delay(pre)
         BotLogger.action("Deploy pasukan ke 4 sisi")
@@ -297,8 +395,18 @@ class BotService : Service() {
                 if(n==0) continue
                 if(!acc.tap(x,663f)) { pauseBot(); return }
                 delay(180)
+                var outside=false
                 repeat(n) { k ->
-                    if(!acc.tap(1030f+(k%7)*18f,493f-(k%7)*12f)) { pauseBot(); return }
+                    if(k%4==0) {
+                        val frame=ScreenCaptureService.getInstance()?.captureScreen() ?: run { pauseBot(); return }
+                        val valid=try {
+                            if(badMark.ok(frame)) outside=true
+                            surrenderMark.ok(frame) || (endMark.ok(frame) && nextMark.ok(frame))
+                        } finally { frame.recycle() }
+                        if(!valid){ BotLogger.warning("Deployment interrupted"); pauseBot(); return }
+                    }
+                    val offset=if(outside) 120f else 0f
+                    if(!acc.tap(1030f+offset+(k%7)*18f,493f-(k%7)*12f)) { pauseBot(); return }
                     delay(90)
                 }
             }
@@ -349,7 +457,7 @@ class BotService : Service() {
         val sess = _session.value; sess.addResult(result); _session.value = sess
         BotLogger.rekap("Pertandingan #$matchNum -> G:+${"%,d".format(ld.gold)} E:+${"%,d".format(ld.elixir)} DE:+${ld.darkElixir}")
 
-        acc.tap(806f,620f)
+        if(!acc.tap(806f,620f)) { pauseBot(); return }
         BotLogger.info("Selesai serang. Counter saat ini: $matchNum")
         BotLogger.wait("Menunggu 3 detik di Home sebelum langkah selanjutnya...")
         delay(3000)
