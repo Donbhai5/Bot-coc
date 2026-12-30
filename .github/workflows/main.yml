@@ -87,8 +87,17 @@ jobs:
           adb logcat -c
           adb shell am start -W -n com.cocbot/.MainActivity
           sleep 5
+          adb logcat -b crash -d
+          adb shell wm dismiss-keyguard
+          for attempt in 1 2 3; do
           adb shell uiautomator dump /sdcard/ui.xml
           adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+          if grep -qi 'text="JOBS"' /tmp/ui.xml; then break; fi
+          head -c 1600 /tmp/ui.xml
+          adb logcat -b crash -d
+          adb shell am start -W -n com.cocbot/.MainActivity
+          sleep 4
+          done
           xy=$(python -c 'import xml.etree.ElementTree as ET,re; n=next(x for x in ET.parse("/tmp/ui.xml").iter("node") if x.get("text","").upper()=="JOBS"); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds")));print((a+c)//2,(b+d)//2)')
           adb shell input tap $xy
           sleep 2
