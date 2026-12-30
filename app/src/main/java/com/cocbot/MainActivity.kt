@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "v2.3"
+                text = "v2.4"
                 textSize = 11f
                 setTextColor(Color.parseColor("#888888"))
             })
@@ -145,7 +145,7 @@ class MainActivity : AppCompatActivity() {
                     val src=contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it)!! }
                     val b=Bitmap.createScaledBitmap(src,1612,720,true)
                     if(src!==b) src.recycle()
-                    try { Tower.plan(b,p.getInt("pg",0),p.getInt("pe",0),p.getInt("pr",0),p.getInt("po",0)) }
+                    try { Tower.plan(b,p.getInt("pg",0),p.getInt("pe",0),p.getInt("pr",0),p.getInt("po",0),p.getBoolean("keepOne",false),p.getString("priority","").orEmpty()) }
                     finally { b.recycle() }
                 }.getOrElse { "Unable to read this screenshot. Choose a landscape PNG." }
             }
@@ -181,6 +181,22 @@ class MainActivity : AppCompatActivity() {
             adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Laboratory and army first","Cheapest first","Most expensive first"))
             setSelection(j.p.getInt("po",0))
         }
+        val keep=CheckBox(this).apply {
+            text="Keep one of two builders free • planner only"
+            setTextColor(Color.WHITE)
+            isChecked=j.p.getBoolean("keepOne",false)
+        }
+        col.addView(keep)
+        col.addView(sectionHeader("Priorities first • separate names with commas"))
+        col.addView(TextView(this).apply { text=Tower.names().joinToString(", "); setTextColor(Color.LTGRAY) })
+        val priority=android.widget.EditText(this).apply {
+            setTextColor(Color.WHITE)
+            hint="Laboratory, Army Camp"
+            setHintTextColor(Color.GRAY)
+            setText(j.p.getString("priority",""))
+        }
+        col.addView(priority)
+        col.addView(sectionHeader("Fallback order"))
         col.addView(sort)
         col.addView(Button(this).apply {
             text="Review a builder list screenshot"
@@ -190,16 +206,23 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity,"Enter whole numbers from 0 to 99999999",Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
-                j.p.edit().putInt("pg",v[0]).putInt("pe",v[1]).putInt("pr",v[2]).putInt("po",sort.selectedItemPosition).apply()
+                val names=priority.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val unknown=names.filter { name -> Tower.names().none { it.equals(name,true) } }
+                if(unknown.isNotEmpty()){ priority.error="Unknown building • "+unknown.joinToString(); return@setOnClickListener }
+                j.p.edit().putBoolean("keepOne",keep.isChecked).putString("priority",names.joinToString(", ")).putInt("pg",v[0]).putInt("pe",v[1]).putInt("pr",v[2]).putInt("po",sort.selectedItemPosition).apply()
                 plannerPicker.launch("image/*")
             }
         })
+        col.addView(sectionHeader("Farming session • estimated from battle results"))
+        val goal=inputRow(col,"Stop at total gold + elixir won (0 disables)",j.p.getInt("goal",0).toString())
         val rest=inputRow(col,"Rest between completed battles (minutes, 0–60)",j.p.getInt("rest",0).toString())
         col.addView(Button(this).apply {
-            text="Save rest interval"
+            text="Save goal and rest interval"
             setOnClickListener {
                 val n=rest.text.toString().toIntOrNull()
-                if(n!=null && n in 0..60) { j.p.edit().putInt("rest",n).apply(); text="Saved • $n min" }
+                val target=goal.text.toString().toIntOrNull()
+                if(target==null || target !in 0..999999999){ goal.error="0–999999999"; return@setOnClickListener }
+                if(n!=null && n in 0..60) { j.p.edit().putInt("goal",target).putInt("rest",n).apply(); text="Saved • $target loot • $n min" }
                 else rest.error="0–60"
             }
         })

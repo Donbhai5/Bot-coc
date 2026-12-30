@@ -35,6 +35,7 @@ class BotService : Service() {
     private var job: Job? = null
     @Volatile private var paused = false
     fun inputEnabled() = !paused && job?.isActive == true
+    private var earned=0L
     private var matchNum = 0
     private var nextTaps = 0
     private var battleStart = 0L
@@ -118,6 +119,9 @@ class BotService : Service() {
         val jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
         var stable=""
         var reward=false
+        earned=0L
+        var afterBattle=false
+        val goal=jobs.p.getInt("goal",0)
         var entered = false
         matchNum=0
         var failures = 0
@@ -187,6 +191,32 @@ class BotService : Service() {
                 continue
             }
             if(home) reward=false
+            if(afterBattle && home && Tower.village(ss)){
+                ss.recycle()
+                if(stable!="returned"){ stable="returned"; delay(450); continue }
+                afterBattle=false
+                stable=""
+                misses=0
+                BotLogger.system("Home verified • estimated gold + elixir won $earned")
+                if(matchNum>=BotConfig.maxBattles || (goal>0 && earned>=goal)){
+                    BotLogger.system("Session target reached")
+                    return
+                }
+        val rest=Jobs(this).p.getInt("rest",0)
+        if(rest>0) {
+            BotLogger.system("Resting for $rest minutes. Sharing is still active.")
+            repeat(rest*60) { delay(1000); if (!acc.gameVisible()) { pauseBot(); return } }
+        }
+
+                continue
+            }
+            if(afterBattle){
+                ss.recycle()
+                stable=""
+                if(++misses>=32){ BotLogger.warning("Home not verified after battle. Check rewards."); return }
+                delay(550)
+                continue
+            }
             val menu = findMark.ok(ss) && patch(180,511,'Y') && patch(178,686,'G')
             val army = armyMark.ok(ss) && patch(1280,590,'G') && patch(1485,134,'R')
             val scout = nextMark.ok(ss) && endMark.ok(ss) && patch(1445,568,'Y') && patch(54,581,'R')
@@ -233,7 +263,7 @@ class BotService : Service() {
                 BotState.SCOUTING -> doScouting(ss, acc)
                 BotState.DEPLOYING_TROOPS -> doDeployTroops(acc)
                 BotState.WAITING_BATTLE -> if (result) _state.value = BotState.READING_RESULT else doWaitBattle(ss, acc)
-                BotState.READING_RESULT -> { reward=claim; doReadResult(ss, acc) }
+                BotState.READING_RESULT -> { reward=claim; afterBattle=true; doReadResult(ss, acc) }
                 BotState.RETURNING_HOME -> doReturnHome(acc)
                 BotState.UPGRADING_WALL -> return
                 BotState.WAITING_TROOPS -> doWaitTroops()
@@ -462,6 +492,7 @@ class BotService : Service() {
     private suspend fun doReadResult(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
         BotLogger.info("Memindai statistik loot dari layar Battle Result...")
         val ld = loot.scanLoot(ss, result = true)
+        earned+=ld.gold+ld.elixir
         count("b"); count("g", ld.gold); count("e", ld.elixir); count("d", ld.darkElixir)
         val result = FarmResult(matchNum, ld.gold, ld.elixir, ld.darkElixir)
         val sess = _session.value; sess.addResult(result); _session.value = sess
@@ -471,12 +502,6 @@ class BotService : Service() {
         BotLogger.info("Selesai serang. Counter saat ini: $matchNum")
         BotLogger.wait("Menunggu 3 detik di Home sebelum langkah selanjutnya...")
         delay(3000)
-        if (matchNum >= BotConfig.maxBattles) { pauseBot(); return }
-        val rest=Jobs(this).p.getInt("rest",0)
-        if(rest>0) {
-            BotLogger.system("Resting for $rest minutes. Sharing is still active.")
-            repeat(rest*60) { delay(1000); if (!acc.gameVisible()) { pauseBot(); return } }
-        }
         _state.value = BotState.CHECKING_HOME
     }
 

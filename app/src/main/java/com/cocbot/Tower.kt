@@ -62,7 +62,8 @@ object Tower {
         Candidate("Bomb",1000,false,467,Mark(1172,439,150,17,"AAAAAAAAAAAAB/AAAMAAA+AAAOYcM5gDMA4AAB2OzvPgPgHAAAP5mf5mB4HgAABzs27cwPAwAAAP5+yZ+DMHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,458,108,18,"AAAAAAAAAAAAGAIBAQAAAOD+fz8AAAGDGY3OAAAGDGY3OAAAGDGZ3OAAAGD+fz8AAAAAAAAAAAAAAAAAAA==")),
         Candidate("Wall",20000,false,530,Mark(1172,502,150,17,"AAAAAAAAAAAABmYAzAAD58AAAM7PGYMwDsAAAB/YMzA+A5gAAAP/PmYHgGPwAAA97MzA8BgMAAAHOfmYMwcPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,521,108,18,"AAAAAAAAAADwAAAAAAAA7+D+fz8AA7GDGY3OAHjGDGY3OAGDGDGY3OAH7+D+fz8AAAAAAAAAAAAAAAAAAA==")),
     )
-    fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int):String {
+    fun names()=options.map { it.label }
+    fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int,keep:Boolean=false,priority:String=""):String {
         if(lab.near(b) && lock.near(b)) return "Research locked • upgrade your Laboratory first."
         if(!panel.near(b)) return "Choose a full landscape Buildings & Heroes screenshot."
         if(!builders.near(b,7)) return "Could not verify two free builders. Check again later."
@@ -75,14 +76,17 @@ object Tower {
                 currency && item.nameMark.at(b,shift,9) && item.priceMark.at(b,shift,7)
             }
         }
-        val list=when(order) {
+        val preferences=priority.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+        val fallback=when(order) {
             1 -> seen.sortedBy { it.amount }
             2 -> seen.sortedByDescending { it.amount }
             else -> seen
         }
+        val list=fallback.sortedBy { item -> preferences.indexOf(item.label.lowercase()).let { if(it<0) Int.MAX_VALUE else it } }
         var goldLeft=g
         var pinkLeft=e
-        var free=2
+        val capacity=if(keep) 1 else 2
+        var free=capacity
         val lines=mutableListOf<String>()
         for(item in list) {
             val wallet=if(item.elixir) pinkLeft else goldLeft
@@ -94,7 +98,7 @@ object Tower {
                 else -> {
                     if(item.elixir) pinkLeft-=cost else goldLeft-=cost
                     free--
-                    "Pick "+(2-free)
+                    "Pick "+(capacity-free)
                 }
             }
             lines.add("$tag • ${item.label} • $cost $unit")
