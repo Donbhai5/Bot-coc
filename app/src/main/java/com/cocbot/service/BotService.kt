@@ -81,6 +81,8 @@ class BotService : Service() {
 
     private suspend fun loop() {
         val jobs=Jobs(this)
+        val tower=jobs.p.getInt("tower",0)
+        if(tower!=0 && !jobs.p.edit().remove("tower").commit()) return
         val jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
         var entered = false
         var failures = 0
@@ -121,7 +123,11 @@ class BotService : Service() {
                 }
                 return hits >= 70
             }
-            val home = patch(49,687,'Y') && patch(1470,646,'Y')
+            if(tower!=0) {
+                Tower.run(acc,tower==2)
+                return
+            }
+            val home = patch(49,687,'Y') && (patch(1470,646,'Y') || Tower.village(ss))
             if (jobsOnly) {
                 if (!home) { if (++misses>=12) return; delay(500); continue }
                 if (!jobs.runJobs(acc)) BotLogger.warning("Job interrupted. Check the game.")

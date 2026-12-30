@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "v2.1"
+                text = "v2.2"
                 textSize = 11f
                 setTextColor(Color.parseColor("#888888"))
             })
@@ -138,6 +138,18 @@ class MainActivity : AppCompatActivity() {
             text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. A job may spend resources. Enabled jobs run in list order instead of farming, then stop. Check results in game."
             setTextColor(Color.WHITE); textSize=15f
         })
+        col.addView(sectionHeader("Lenovo • Archer Tower 4 → 5 • needs 2/2 free builders"))
+        val group=RadioGroup(this)
+        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold").forEachIndexed { i,label ->
+            val option=RadioButton(this).apply {
+                text=label; setTextColor(Color.WHITE)
+                id=android.view.View.generateViewId()
+            }
+            group.addView(option)
+            option.isChecked=j.p.getInt("tower",0)==i
+            option.setOnClickListener { j.p.edit().putInt("tower",i).apply() }
+        }
+        col.addView(group)
         val rest=inputRow(col,"Rest between completed battles (minutes, 0–60)",j.p.getInt("rest",0).toString())
         col.addView(Button(this).apply {
             text="Save rest interval"
@@ -802,7 +814,8 @@ class MainActivity : AppCompatActivity() {
         if (ScreenCaptureService.getInstance() != null) return
         val jobs=Jobs(this)
         val selected=jobs.names.indices.filter { jobs.p.getBoolean("enabled$it",false) }.map { jobs.names[it] }
-        val mode=if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
+        val choice=jobs.p.getInt("tower",0)
+        val mode=if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")
