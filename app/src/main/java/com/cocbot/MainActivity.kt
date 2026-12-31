@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         })
         col.addView(sectionHeader("One-time actions • Tower needs 2/2 builders • gem protection always on"))
         val group=RadioGroup(this)
-        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold","Confirm once • 70,000 gold then farm (disable other jobs)","Preview Goblin 3 • open Research grid first","Research Goblin 3 once • 100,000 elixir • open Research grid first","Claim visible gem rewards • open My Profile at top first").forEachIndexed { i,label ->
+        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold","Confirm once • 70,000 gold then farm (disable other jobs)","Preview Goblin 3 • open Research grid first","Research Goblin 3 once • 100,000 elixir • open Research grid first","Claim visible gem rewards • open My Profile at top first","Build list • preview one visible row","Build list • confirm one affordable upgrade or placement").forEachIndexed { i,label ->
             val option=RadioButton(this).apply {
                 text=label; setTextColor(Color.WHITE)
                 id=android.view.View.generateViewId()
@@ -178,16 +178,16 @@ class MainActivity : AppCompatActivity() {
             option.setOnClickListener { j.p.edit().putInt("tower",i).apply() }
         }
         col.addView(group)
-        col.addView(sectionHeader("Offline planner • no taps or screen sharing"))
+        col.addView(sectionHeader("Build list • save current balances before each run"))
         val gold=inputRow(col,"Available gold",j.p.getInt("pg",0).toString())
         val elixir=inputRow(col,"Available elixir",j.p.getInt("pe",0).toString())
-        val reserve=inputRow(col,"Keep this much of each resource (planner only)",j.p.getInt("pr",10000).toString())
+        val reserve=inputRow(col,"Keep this much of each resource",j.p.getInt("pr",10000).toString())
         val sort=Spinner(this).apply {
-            adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Laboratory and army first","Cheapest first","Most expensive first"))
+            adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Laboratory and army first","Cheapest first","Most expensive first","Game order on screen"))
             setSelection(j.p.getInt("po",0))
         }
         val keep=CheckBox(this).apply {
-            text="Keep one of two builders free • planner only"
+            text="Keep one of two builders free"
             setTextColor(Color.WHITE)
             isChecked=j.p.getBoolean("keepOne",false)
         }
@@ -203,8 +203,17 @@ class MainActivity : AppCompatActivity() {
         col.addView(priority)
         col.addView(sectionHeader("Fallback order"))
         col.addView(sort)
-        col.addView(Button(this).apply {
-            text="Review a builder list screenshot"
+        val allowNew=CheckBox(this).apply {
+            text="Allow new Gold Mine or Elixir Collector on verified green tiles"
+            isChecked=j.p.getBoolean("newRows",false)
+        }
+        col.addView(allowNew)
+        col.addView(TextView(this).apply {
+            text="Live list supports Laboratory 3, Barracks 7, Archer Tower 5, Cannon 6 and a single Wall 5 at recorded prices. Other rows are planner only. Open the list at the desired section."
+            setTextColor(Color.LTGRAY)
+        })
+        for(review in listOf(false,true)) col.addView(Button(this).apply {
+            text=if(review) "Review a builder list screenshot" else "Save Build list settings"
             setOnClickListener {
                 val v=listOf(gold,elixir,reserve).map { it.text.toString().toIntOrNull() ?: -1 }
                 if(v.any { it !in 0..99999999 }) {
@@ -215,7 +224,8 @@ class MainActivity : AppCompatActivity() {
                 val unknown=names.filter { name -> Tower.names().none { it.equals(name,true) } }
                 if(unknown.isNotEmpty()){ priority.error="Unknown building • "+unknown.joinToString(); return@setOnClickListener }
                 j.p.edit().putBoolean("keepOne",keep.isChecked).putString("priority",names.joinToString(", ")).putInt("pg",v[0]).putInt("pe",v[1]).putInt("pr",v[2]).putInt("po",sort.selectedItemPosition).apply()
-                plannerPicker.launch("image/*")
+                j.p.edit().putBoolean("newRows",allowNew.isChecked).apply()
+                if(review) plannerPicker.launch("image/*") else Toast.makeText(this@MainActivity,"Build settings saved",Toast.LENGTH_SHORT).show()
             }
         })
         col.addView(sectionHeader("Farming session • estimated from battle results"))
@@ -908,7 +918,7 @@ class MainActivity : AppCompatActivity() {
             android.widget.Toast.makeText(this,"Disable other jobs and Collect only before combined farming",android.widget.Toast.LENGTH_LONG).show()
             return
         }
-        val mode=if(choice==6) "Start on My Profile with Home Village Achievements visible. Claim up to three visible gem rewards." else if(choice==4 || choice==5) "Open the Laboratory research grid first. "+(if(choice==4) "Preview Goblin level 3 only." else "Spend 100,000 elixir on Goblin level 3 once. No speed-up.") else if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding." + if(jobs.p.getBoolean("chain",false)) (if(BotConfig.collectOnly) " Then collect." else " Then farm up to ${BotConfig.maxBattles} battles.") else " Then stop."
+        val mode=if(choice in 7..8) "Open Buildings & Heroes first. Uses saved budgets and priorities. "+(if(choice==8) "May spend gold or elixir once." else "Preview only.") else if(choice==6) "Start on My Profile with Home Village Achievements visible. Claim up to three visible gem rewards." else if(choice==4 || choice==5) "Open the Laboratory research grid first. "+(if(choice==4) "Preview Goblin level 3 only." else "Spend 100,000 elixir on Goblin level 3 once. No speed-up.") else if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding." + if(jobs.p.getBoolean("chain",false)) (if(BotConfig.collectOnly) " Then collect." else " Then farm up to ${BotConfig.maxBattles} battles.") else " Then stop."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")

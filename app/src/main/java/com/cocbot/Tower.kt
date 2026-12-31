@@ -63,7 +63,7 @@ object Tower {
         Candidate("Bomb",1000,false,467,Mark(1172,439,150,17,"AAAAAAAAAAAAB/AAAMAAA+AAAOYcM5gDMA4AAB2OzvPgPgHAAAP5mf5mB4HgAABzs27cwPAwAAAP5+yZ+DMHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,458,108,18,"AAAAAAAAAAAAGAIBAQAAAOD+fz8AAAGDGY3OAAAGDGY3OAAAGDGZ3OAAAGD+fz8AAAAAAAAAAAAAAAAAAA==")),
         Candidate("Wall",20000,false,530,Mark(1172,502,150,17,"AAAAAAAAAAAABmYAzAAD58AAAM7PGYMwDsAAAB/YMzA+A5gAAAP/PmYHgGPwAAA97MzA8BgMAAAHOfmYMwcPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,521,108,18,"AAAAAAAAAADwAAAAAAAA7+D+fz8AA7GDGY3OAHjGDGY3OAGDGDGY3OAH7+D+fz8AAAAAAAAAAAAAAAAAAA==")),
     )
-    fun names()=options.map { it.label }
+    fun names()=(options+newRows).map { it.label }
     fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int,keep:Boolean=false,priority:String=""):String {
         if(lab.near(b) && lock.near(b)) return "Research locked • upgrade your Laboratory first."
         if(!panel.near(b)) return "Choose a full landscape Buildings & Heroes screenshot."
@@ -154,5 +154,129 @@ object Tower {
             if(!ok) return
             delay(1500)
         }
+    }
+    private val one=Mark(1124,679,46,21,"AAAAHDPgGGDAMYOAZhwAmDABMHgAAAAAAAAAAAAAAAA=")
+    private val mine=Mark(1170,368,132,20,"AAAAAAAAAAAAAAAAAAAAAAHwAwMHHMAAAMD4wMHvA5Hwd3Mz8H/N5Mwc3M3MG7N/fwf3M3MGzNncADz4z8GTNnHgAAAAAAAAAAAAAAAAAAAAAAA=")
+    private val pump=Mark(1170,155,177,20,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+ZACAAfADMAAGABwydm/AwfmZ8+fPj5keNnDgzM3dgY5nDI8b8HBmZvzAxzPmRsm4PzczeHBjuAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+    private val fresh=Mark(1203,391,64,17,"AAAAADzAAAA+w8jIPszN2Dffz/gz3A94M8+PcAAAAAAAAAAA")
+    private val tiny=Mark(1522,391,48,18,"DPh4DMH8DOHMDD3MDB3MBPD8AAAAAAAAAAAA")
+    private val tinyGold=Mark(1522,175,48,18,"AAAABHgADMH8DMHMDH3MDB3MDPn8AAAAAAAA")
+    private val lab3=Mark(420,32,771,33,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AMADw+AAAAAAAAAAAeAAAD4AAAeAAAAAAAAAeAAAAAAAAAHgAAAD4AAAAAAADwA/4f4B8PgAAB/AAAAAAHgAAA+AAAHgAAAAAAAAHgAAAAAAAAB4AAAB+AAAAAAAA8AP+P/AfD5/8H/z/4P/AB4f+APgD/x4AP/D/4f+D4D/x/8eHgA+A/8AfAD/jw8f+PAAHwHwHw+f/j58+/D/wP+P/gD4A/8f+H/4/+H/n/5/+ffnzwB/+f/gDwB/88OP/jwAB4B4B8Pnx4+fPj4B8f/nx4A+AAPH/58fPHwB5/w+Hnh4/4Af8Pj4A8A+PPHnx48AD8B8AfD58fPHz4+H/Hj58/APgB/x4+eHzx8P/D4Ph54eH8AA+D4eAPAPnx5x8+PAA/w8ADw+fHjx8/+H/z4+f/wD4B+8ePnh8/+P3w+D4ef/A+AAPg+HgDwD/8e4f/zwAB8PAA+fn/4//P/j48+PnwAA+AePnj54fP/Dx8Pg+Hn/wPgAD4Ph4A+A+AD+HwA8AAfAAAP/5/4P/z74+PPj5/AAP/vj55+fPzz48fD4Pj558B4AA+D4+AP/P4A/B/APAB/wYAB/8fAAB8+fH/x/+P/AD/5/8f/D/48fP/weB/8ePgcAAHgf/AD/x/4HwP/DwB/4PAAAAHgAA+GAA+AH/AAAAAAPwAAAAAMCA+AAAAADAAAAAAAAAAAAAAAAAAAAAAPADAAAAB4AH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    private val lab3Cost=Mark(1074,628,128,24,"AAAAAAAAAAAP4PAA8B4B4B/n+Af4/4/wHA88Dz3jnngfDzwPPeOeeB/uPA894554Ae48Dz3jnngP7/wP/f+f+B8H+Af4/w/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val cannon6=Mark(469,32,670,33,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAYAfD4AAAAAAAAAADwAAAD/gAAAAAAAAAAAAAHgAAAD4AAAAAAAD4Af+P+A+HgAAA/AAAAAAHgAAAf/AAAAAAAAAAAAAAPAAAAHwAAAAAAAHwB/gf8B8PH/w/+P/h/4APD/wA+AH/H4c/jh/w/HgA/A/8APgD/zw8P+PgD4AB8D4eP/h88ffj/wH+P/wB8AP/P45/HP/x/PAP/z/8AfAP/nhx/8fAHgADwHw8ePnx48fAHh/8fHgH4AA+f7z/OfHz+eAf8Hh4A+A+PHnjw8+AP/g+APh48PPjx4+H/nx48fAPwA/8/3n+8+Pn+8ADwPDwB8B8/POHj58Af/h4AfDx4+fHj/4/fPDz/+AfgH/5//P/58fP/4AHgeHgD4D/+f8f/z4A8PDwA+Pj/4//H/h4++HnwAA/APjzn+e/z4+c/wAPA8PAHwHwAfw+AHwB4eAAB//H/g/+PPj588PH8AA/+fPnH84/nx84/gAeB4+AP/v4A/g/APgD/8GAB/8PAAB8ePn/4/+P/AA/8f/OH54/H/xw/AA8D/4Af+P/A+B/4fAH/weAAAAeAAD44ID4Af4ACAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAA8AH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+    private val cannon6Cost=Mark(1078,625,124,25,"/+ff//////69AHtXzvj+8ADAIQAgGACL+P5B/H+P5i4H/C/7/n/Qvh5wOO89x0D/ecDjvPcdA53nI47z3HQP97wv+d97wJ8P4B/H+P4AAIAAAEAAAAAMAIAAgGAAAAAAAAAAAAA=")
+    private val wall5=Mark(507,32,596,33,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAB4fAAAAAAAAAAAfAAAB8fHgAB48AB4AAAA8AAAAAAAA8AP/H+APh8AAAP4AAAAAB8AAAHx8eAAHjwAHgAAADwAAAAAAADwB/8/8A+Hz/4P/n/wf8AHw/8AfP54/8ePAA+A/8APAD/jw8f+PAHwAHwD4fP/x8+ffh/4H/H/wA8/vD/x48Af/n/4A8Af/PDj/48AfAAeAPh8+PHz58eAPj/8+PAD//8APHjwB/w+PgDwD48cefHjwB/wHwA+Hz4+ePnx8P+PHz5+AP//wf8ePAA+D4eAPAPnx5x8+PAH/w8AD4fPjx4+f/D/58fP/4A/7/H7x48AD4Ph4A8A//H/H/48AAfDwAPx8//H/5/8fHnx8+AAD/P8+PHjwAPg+HgD4D4AP4fADwAB8AAAf/z/wf/n3x8efHz+AAH8/j48ePAA+D4+AP/P4A/B/APAB/wYAA/+PgAA+fPj/4//H/gAfh+H/x48AB4H/wA/8f+B8D/w8AP8DwAAAA8AAHwwAHwAf4AEAAEAAPgAAAAAAAAAAAAAAAAAAAAA4AMAAAADwAP+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+    private val wall5Cost=Mark(1074,628,128,24,"AAAAAAAAAAAPwfAB4B4BwB/P+A/4/x/wAO88Dz3nnngDzjwOPeeceB+OPA49x514HA48Dj3nnHgf7/gP/e+e+B/H+Af4/w/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val barracks7=Mark(420,32,770,33,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAHh8AAAAAAAAAAA8AAAH/+AAAAAAAAAAAB4AAAAD4AAAB8AAAAAAAA8Af/P+AAAAAHw+AAAH8AAAAAAeAAAD8fAAAAAAAAAAAA8AAAAB8AAAA+AAAAAAAAeAP/v/AAAAAD4fP/g/+f/B/4APD/wA+Pg/4/+P/g/8P8+PH/AA+A/4AfAD/jg4f8PAAPgPgAAAAB8Pn/4+fP/w/8D/j/4AfHgf+ffn/4f+P+fPD/gD/9/+APgH/548//HgAHwHwAAAAA+Hz48fPnx8A+P/z48AP/gAfPDz4+APPgPvj4AB/g+PgHwDw88cfHjwAHwPgAAAAAfD58fPHz4+H/Hh58/AH/8H/nh58fD/nwH/h+AAHgfHwD4B4+OePHx4AHwPgAAAAAPh8+Pnj5/8P/nw8//gD4fP/z/4//H7z4D/g/+ADwPj4B8A//HuH/48ADwHgAAAAAH4+f/j/8/+Pjz4efAAB8Pnx5/8f/Dx58B/4AfAB4Hx8A+AeAD/DwAeAD4AAAAAAAB//P/h/+ffHx58fP4AA+Pz488+Pvz48/w++AfgA8D5+Af/PwA/B+APAD4AYAAAAAAf/HwAAfPnx/8f/j/wAf/w/+ePjx4/+P/fPj/AAeA/+AP/n/gfg/8HgB4A+AAAAAAAADwAAfDAAfAB/gAAAP+APgGCBgAPgAAAABwAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAB4AH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val barracks7Cost=Mark(1066,628,144,24,"AAAAAAAAAAAAH9/A8ADwHgHgH9/n+Af4/4/wAcHPPA894554B8PPHA8d4554HwePHA8d4554HAcPHA8d4554P84P/A/8/5/4H84H+Af4/w/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val wAction=Mark(904,537,103,20,"//////////vf////gf/PY4eO9++Nm+3btv/7mbzc82//4Zvt3zb//983z59mL4AHAAAHAP//////+A//8D////8=")
+    private val wButton=Mark(896,594,109,22,"//////AH///////YHb+JfcP9YNO+9vj758mPf+2bdmGfNnubNu+fZvz/98/bds3B8AwDAAA4A+AAAAAAAABDgAAIARQmoAgAgAALqA==")
+    private val wTitle=Mark(666,499,283,30,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPHjwADjwB58AAAAAAB4AH4eA8fPAAOPAPHwAAAAAAHgA/g8B784/448A8fAP8cOP8eAH+DwHv7ifjjwDh8D/51x/54A84PYf/+AeOPAOHwPHnnPHngDnh9x//4/448A4fA/+e4/+eAf/L3H8/njjjwDh8D/A/j+B4B/+vcPz8eOOPAOH/PAL8PAHgAHi9g/Px/468A+f8/9nw/8eAAePnD4AD+AAAAQAADmcADgAAAAY8AAAAAAAAAAAAAcAAAAAAAADwAAAAAAAAAAAADwAAAAAAAwgA")
+    private val wPanelPrice=Mark(430,593,95,20,"///////4//////8M5oeDDBzy4398++n45s9nm2v8+M9vm2v87nk888gA4AMAABwA//x///4E//Af///8")
+    private val wPanelButton=Mark(421,646,93,18,"/////4D//////4H/fgQAQc4O/ebfPDvt+m22ezbb5599tmwyCAbJx4bwRwAAAAD/jw///FI=")
+    private val tick=Mark(746,109,77,53,"Af///4AaAAAAwGd+AQABP////gB////8AP//wPgB//888AP//PxgB//z/kAP8c/8gA+IP+MAGHh/iAAD+f4AAAf/+AAAB//gAAAH/4AAAAf/AAAAB/wAAAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val cancel=Mark(624,109,77,53,"AH///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+D4AAAD4+AAAAfvgAAAB/4AAAAH+AAAAA/wAAAAH+AAAAB/4AAAAfvgAAAH4+AAAB+D4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    private val tick2=Mark(1000,165,60,43,"AAAAAD///4Fu+/8L///6D//j4D//J4B/8+YB/9/AB8b/ABjj8QAP35gAP/wAAH/gAAD/gAAB/AAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    private val cancel2=Mark(907,165,60,43,"AAAAAD///wAAAAAAAAAAAAAAAAAAAAAAAAAAHh4AADzwAAD/gAAB/AAAA+AAAB/AAAD3gAAHjwAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+
+    private val newRows=listOf(
+        Candidate("New Gold Mine",150,true,399,mine,tiny),
+        Candidate("New Elixir Collector",150,false,183,pump,tinyGold))
+    private val supported=setOf("Laboratory","Cannon","Wall","Barracks","Archer Tower")
+    private fun icon(b:Bitmap,x:Int,y:Int,pink:Boolean):Boolean {
+        if(!pink) return gold(b,x,y)
+        val c=b.getPixel(x,y)
+        return Color.red(c)>110 && Color.green(c)<115 && Color.blue(c)>175
+    }
+    private fun find(b:Bitmap,c:Candidate):Int? {
+        val freshRow=c in newRows
+        return (106..610).firstOrNull { y ->
+            val d=y-c.cy
+            icon(b,1584,y,c.elixir) && c.nameMark.at(b,d,9) && c.priceMark.at(b,d,7) &&
+                (!freshRow || fresh.at(b,y-399,9))
+        }
+    }
+    private fun countFree(b:Bitmap)=when {
+        builders.near(b,6) -> 2
+        one.near(b,6) -> 1
+        else -> 0
+    }
+    private fun verified(b:Bitmap,c:Candidate):Boolean {
+        if(!icon(b,1270,639,c.elixir) || Color.green(b.getPixel(1050,622))<170) return false
+        return when(c.label) {
+            "Archer Tower" -> verifiedCost(b)
+            "Wall" -> wall5.near(b,7) && wall5Cost.near(b,6)
+            "Cannon" -> cannon6.near(b,7) && cannon6Cost.near(b,6)
+            "Laboratory" -> lab3.near(b,7) && lab3Cost.near(b,6)
+            "Barracks" -> barracks7.near(b,7) && barracks7Cost.near(b,6)
+            else -> false
+        }
+    }
+    private fun placement(b:Bitmap,c:Candidate):Boolean {
+        val mineRow=c.label=="New Gold Mine"
+        val x=if(mineRow) 984 else 724
+        val y=if(mineRow) 269 else 242
+        val pair=if(mineRow) tick2.near(b,8) && cancel2.near(b,8) else tick.near(b,8) && cancel.near(b,8)
+        if(!pair) return false
+        var hits=0
+        for(i in -90..90 step 3) for(j in -35..35 step 3){
+            val p=b.getPixel(x+i,y+j)
+            if(Color.green(p)>145 && Color.green(p)>Color.red(p)+55 && Color.green(p)>Color.blue(p)+65) hits++
+        }
+        return hits>140
+    }
+    private fun next(b:Bitmap,c:Candidate,stage:Int):Pair<Int,Int>? {
+        if(c in newRows) return if(placement(b,c)) (if(c==newRows.first()) 1030 to 186 else 784 to 135) else null
+        if(verified(b,c)) return 1165 to 623
+        if(stage>1) return null
+        if(c.label=="Wall"){
+            if(wall.near(b) && wPanelPrice.near(b,8) && wPanelButton.near(b) && gold(b,512,603)) return 466 to 633
+            if(wTitle.near(b) && wAction.near(b) && wButton.near(b) && gold(b,1001,551)) return 949 to 579
+        }
+        if(c.label=="Archer Tower" && title.near(b) && button.near(b) && small.near(b,8) && gold(b,857,546)) return 806 to 580
+        return null
+    }
+    suspend fun buildList(acc:AccessibilityBot,p:android.content.SharedPreferences,spend:Boolean){
+        val priority=p.getString("priority","").orEmpty().split(",").map{it.trim().lowercase()}.filter{it.isNotEmpty()}
+        val reserve=p.getInt("pr",10000)
+        val keep=if(p.getBoolean("keepOne",false)) 1 else 0
+        val order=p.getInt("po",0)
+        val rows=options.filter { it.label in supported } + if(p.getBoolean("newRows",false)) newRows else emptyList()
+        fun pick(b:Bitmap):Pair<Candidate,Int>? {
+            if(!panel.near(b) || countFree(b)<=keep) return null
+            val visible=rows.mapNotNull { c ->
+                val balance=p.getInt(if(c.elixir) "pe" else "pg",0)
+                if(balance-c.amount<reserve) null else find(b,c)?.let { c to it }
+            }
+            return visible.sortedBy { (c,y) -> when(order){1->c.amount;2->-c.amount;3->y;else->0} }
+                .minByOrNull { (c,_) -> priority.indexOf(c.label.lowercase()).let { if(it<0) Int.MAX_VALUE else it } }
+        }
+        var chosen:Candidate?=null
+        var stage=0
+        var last=""
+        repeat(28){
+            delay(460)
+            if(!acc.gameVisible()) return
+            val b=ScreenCaptureService.getInstance()?.captureScreen() ?: return@repeat
+            val row=if(stage==0) pick(b) else null
+            val c=chosen ?: row?.first
+            val point=if(stage==0) row?.let { 1300 to (it.second-16) } else c?.let { next(b,it,stage) }
+            b.recycle()
+            if(c==null || point==null){last="";return@repeat}
+            val id=c.label+point
+            if(last!=id){last=id;return@repeat}
+            last=""
+            val final=point==(1165 to 623) || (stage>0 && c in newRows)
+            BotLogger.system(c.label+" • "+c.amount+(if(c.elixir) " elixir" else " gold"))
+            if(final && !spend){BotLogger.system("Preview complete • stopped before spending");return}
+            val ok=acc.buildTap(point.first,point.second){ frame ->
+                if(stage==0) pick(frame)==row else next(frame,c,stage)==point
+            }
+            if(!ok || final){BotLogger.system(if(ok) "One confirmation sent. Verify in game." else "Screen changed. Stopped.");return}
+            chosen=c
+            stage++
+            delay(1400)
+        }
+        BotLogger.warning("No verified affordable row or supported next screen. Stopped.")
     }
 }

@@ -103,16 +103,19 @@ class AccessibilityBot : AccessibilityService() {
         deployTroops(troopsPerSide,1280f,210f,1330f,460f)
     }
 
+    suspend fun buildTap(x:Int,y:Int,check:(android.graphics.Bitmap)->Boolean)=
+        performGesture(x.toFloat(),y.toFloat(),x.toFloat(),y.toFloat(),50,check)
+
     private suspend fun performGesture(
         startX: Float, startY: Float,
         endX: Float, endY: Float,
-        duration: Long
+        duration: Long, verify:((android.graphics.Bitmap)->Boolean)?=null
     ): Boolean {
         for(attempt in 1..5) {
             if(!gameVisible()) return false
             val b=ScreenCaptureService.getInstance()?.captureScreen()
             if(b!=null) {
-                val ok=try { BotService.getInstance()?.allowed(b,startX.toInt(),startY.toInt())==true }
+                val ok=try { if(verify==null) BotService.getInstance()?.allowed(b,startX.toInt(),startY.toInt())==true else BotService.getInstance()?.buildAllowed(b)==true && verify(b) }
                     finally { b.recycle() }
                 if(!ok) {
                     BotLogger.warning("Blocked unverified gesture or premium prompt")
