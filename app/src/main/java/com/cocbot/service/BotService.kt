@@ -205,7 +205,7 @@ class BotService : Service() {
             }
             entered = true
             val ss = ScreenCaptureService.getInstance()?.captureScreen()
-            if (ss == null) { if (++failures >= 4) return; BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
+            if (ss == null) { if (++failures >= 6) { BotLogger.error("No game frames received. Restart single-app sharing."); return }; BotLogger.warning("Waiting for game frame $failures/6"); delay(2000); continue }
 
             failures = 0
             val align=ScreenCaptureService.getInstance()?.alignment ?: return
@@ -214,10 +214,11 @@ class BotService : Service() {
                 if(m!=null) {
                     BotLogger.system("Aligned "+m.label+" • x "+m.dx+" y "+m.dy)
                     if(tower==9) return
-                } else if(++calibrationAttempts>=20){
-                    BotLogger.warning("Could not align. Use full-screen landscape and hold the starting screen still.")
+                } else if(++calibrationAttempts>=60){
+                    BotLogger.warning("60 frames received but no stable match. Try the open Buildings & Heroes list in alignment check mode.")
                     return
                 }
+                if(m==null && calibrationAttempts%10==0) BotLogger.system("Receiving frames, checking layout $calibrationAttempts/60")
                 delay(350)
                 continue
             }

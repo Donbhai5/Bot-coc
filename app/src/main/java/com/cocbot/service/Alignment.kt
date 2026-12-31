@@ -4,7 +4,7 @@ import android.graphics.Canvas
 import android.util.Base64
 
 class Alignment {
-    private class Anchor(val x:Int,val y:Int,val w:Int,val h:Int,s:String){
+    private class Anchor(val x:Int,val y:Int,val w:Int,val h:Int,s:String,val lettering:Boolean=false){
         val bits=Base64.decode(s,0)
         fun score(pixels:IntArray,dx:Int,dy:Int):Int {
             var errors=0
@@ -12,7 +12,7 @@ class Alignment {
             val size=((w+1)/2)*((h+1)/2)
             for(j in 0 until h step 2) for(k in 0 until w step 2){
                 val v=pixels[(y+j+dy)*1612+x+k+dx]
-                val bright=(v shr 16 and 255)>201 && (v shr 8 and 255)>186
+                val bright=if(lettering) (v and 255)>125 else (v shr 16 and 255)>201 && (v shr 8 and 255)>186
                 val expected=(bits[i/8].toInt() and (128 shr (i%8)))!=0
                 if(bright!=expected && ++errors*100>size*10) return 999
                 i++
@@ -21,7 +21,14 @@ class Alignment {
         }
     }
     private class Layout(val label:String,val a:Anchor,val b:Anchor)
+    private val villageText=Layout("Village",Anchor(50,680,95,21,"AAAAAAAAAAAAAAAAP8ADg44APeADg44AHcfv/+5+H8Dvj47nHO/jg47/HO5jg47wH+fjg45+AAAAAAAAAAAAAAAA",true),Anchor(1472,680,90,21,"AAAAAAAAAAAEAAAD/ABnA4AO9zA4HAB/OdnP4AP9zs7nABzudnc4AP9/M7/AAwAAABgAAAAAAAAAAAAAAAA=",true))
+    fun villageLabels(b:Bitmap):Boolean {
+        val pixels=IntArray(1612*720)
+        b.getPixels(pixels,680*1612,1612,0,680,1612,21)
+        return villageText.a.score(pixels,0,0)<=100 && villageText.b.score(pixels,0,0)<=100
+    }
     private val layouts=listOf(
+        villageText,
         Layout("Village",Anchor(50,680,95,21,"AAAAAAAAAAAAAAAAH8AAAAAAPeADg44AHMfv7+5+H8Djg47mHOZjgw7+HO5jgw7gH8fjgw48AAAAAAAAAAAAAAAA"),Anchor(1472,680,90,22,"AAAAAAAAAAAAAAAD/ABmAwAOYAAwGAB+OZmPwAOdzMzmABzuZmcwAP8/Mx+AAAAAAAAAAAAAAAAAAAAAAAA=")),
         Layout("Builders",Anchor(1224,16,241,21,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AG4GYAAAAOBzAAAAAAAzMQcDB7PzwOA5j78fHz4fGdufm9u7gHgfzNnZ3dgc7O3czf3d8HAP7+/M7++Od3buZt7+HB8HNwfmdwDH8fMz8mYGeAIDmPM58POAAAAAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),Anchor(1557,12,42,28,"AAAAAAAAAAAHjgAe4AB+AAPwAB+AAf4ADnAA4cAAAAAAAAAAAA==")),
         Layout("Research",Anchor(539,34,522,31,"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgAAAAAAAAAAAAAAAAAAeAAeAAAAAAAAAAAAAAADwAA/8AAAAAAAAAAAAAAAAAADwADwAAAAAAAAAAAAAAAeAAHwPDh/h/gfwfwDx5zx4/weAAeB/gAAA/4P/f+D/ADwfx8B4c/+f+P8f+AOfOePH+f/Af+f+AOHH/j77/4/4D+P/PgPHnjzx54Dx4B79zx4D7/AD+Dx4Bw48eefePAPn/z558B/88eePPwefAP/+f/H/DwADwePAOHHjzzzx4f88effPgP/njzx4/3/wB//z/754eAAeDx4Bw48+eef+Pnnjz/5+B4c8eePAeeAAH78ePePDwADwePAPPH/j/z/x498eeAH/vDn/z/w/z/gA+fjx7/4eAAeD/wB/4/gD+efP/n/z/wD44cf8P8PgD8AHx8ePP+DwADgP8AH+HAADzx4/4f+B+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),Anchor(1364,26,60,48,"AAAAAAAAAAAAAAAAAAAAAAAAAAHwfgAH4/AAD9+AAD/8AAB/4AAA/wAAA/wAAB/4AAD/8AAD9+AAH4+AAPwfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")),
@@ -57,7 +64,8 @@ class Alignment {
     }
     fun calibrate(b:Bitmap):Match? {
         val m=measure(b)
-        if(m!=null && previous==m) locked=m
+        val prior=previous
+        if(m!=null && prior!=null && prior.label==m.label && kotlin.math.abs(prior.dx-m.dx)<=1 && kotlin.math.abs(prior.dy-m.dy)<=1) locked=m
         previous=m
         return locked
     }

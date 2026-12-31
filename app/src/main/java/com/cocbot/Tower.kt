@@ -40,7 +40,7 @@ object Tower {
     private val lock=Mark(235,431,121,50, "EGAAAf///gAAAAAAAAAAAACAAAIJgAAABDwT0AgAAAAhJJKAQAAAAYgohDMAAAAPWMeg4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAACAAAAIMwAAZgAAAEBZTSCwklECNooobRTQyBm20kJtpIPAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAABgAAEAAAAADIAAAAAEAABkktFZZeAAA+2iikNoAAAZoZZSEEgAAACBgAAgAAAAAAQAAAAAA=")
     private val home=Mark(50,680,95,21, "AAAAAAAAAAAAAAAAH8AAAAAAPeADg44AHMfv7+5+H8Djg47mHOZjgw7+HO5jgw7gH8fjgw48AAAAAAAAAAAAAAAA")
     fun verifiedCost(b:Bitmap)=confirm.near(b) && level.near(b,7) && cost.near(b,5) && gold(b,1270,640)
-    fun village(b:Bitmap)=home.near(b)
+    fun village(b:Bitmap)=home.near(b) || com.cocbot.service.ScreenCaptureService.getInstance()?.alignment?.villageLabels(b)==true
     private fun gold(b:Bitmap,x:Int,y:Int):Boolean {
         var count=0
         for(i in -4..4) for(j in -4..4) {
