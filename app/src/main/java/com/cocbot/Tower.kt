@@ -64,19 +64,13 @@ object Tower {
         Candidate("Wall",20000,false,530,Mark(1172,502,150,17,"AAAAAAAAAAAABmYAzAAD58AAAM7PGYMwDsAAAB/YMzA+A5gAAAP/PmYHgGPwAAA97MzA8BgMAAAHOfmYMwcPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="),Mark(1462,521,108,18,"AAAAAAAAAADwAAAAAAAA7+D+fz8AA7GDGY3OAHjGDGY3OAGDGDGY3OAH7+D+fz8AAAAAAAAAAAAAAAAAAA==")),
     )
     fun names()=(options+newRows).map { it.label }
-    fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int,keep:Boolean=false,priority:String=""):String {
+    fun plan(b:Bitmap,g:Int,e:Int,reserve:Int,order:Int,keep:Boolean=false,priority:String="",includeNew:Boolean=false):String {
         if(lab.near(b) && lock.near(b)) return "Research locked • upgrade your Laboratory first."
         if(!panel.near(b)) return "Choose a full landscape Buildings & Heroes screenshot."
         if(!builders.near(b,7)) return "Could not verify two free builders. Check again later."
-        val seen=options.filter { item ->
-            (85..608).any { y ->
-                val shift=y-item.cy
-                val px=b.getPixel(1584,y)
-                val currency=if(item.elixir) Color.blue(px)>175 && Color.red(px)>110 && Color.green(px)<115
-                    else Color.red(px)>220 && Color.green(px)>150 && Color.blue(px)<115
-                currency && item.nameMark.at(b,shift,9) && item.priceMark.at(b,shift,7)
-            }
-        }
+        val all=options+if(includeNew) newRows else emptyList()
+        val visible=all.mapNotNull { item -> find(b,item)?.let { item to it } }
+        val seen=(if(order==3) visible.sortedBy{it.second} else visible).map{it.first}
         val preferences=priority.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
         val fallback=when(order) {
             1 -> seen.sortedBy { it.amount }
@@ -179,6 +173,10 @@ object Tower {
     private val tick2=Mark(1000,165,60,43,"AAAAAD///4Fu+/8L///6D//j4D//J4B/8+YB/9/AB8b/ABjj8QAP35gAP/wAAH/gAAD/gAAB/AAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
     private val cancel2=Mark(907,165,60,43,"AAAAAD///wAAAAAAAAAAAAAAAAAAAAAAAAAAHh4AADzwAAD/gAAB/AAAA+AAAB/AAAD3gAAHjwAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 
+    private val freshPump=Mark(1203,176,64,17,"AAAAAAAAAAA8wAAAPsfMyD7Mzdg338/4M9wPeDHHjnAAAAAA")
+    private val labDigit=Mark(1077,629,25,20,"AAH8TgZwd/uD3B7n4yAAAAA=")
+    private val wallDigit=Mark(1077,629,25,20,"AAH8wO4PcfOeHODn8wAAAAA=")
+    private val cannonDigit=Mark(1080,626,25,20,"/8OAg/S+BcCP9HOjnR/AAAA=")
     private val newRows=listOf(
         Candidate("New Gold Mine",150,true,399,mine,tiny),
         Candidate("New Elixir Collector",150,false,183,pump,tinyGold))
@@ -193,7 +191,7 @@ object Tower {
         return (106..610).firstOrNull { y ->
             val d=y-c.cy
             icon(b,1584,y,c.elixir) && c.nameMark.at(b,d,9) && c.priceMark.at(b,d,7) &&
-                (!freshRow || fresh.at(b,y-399,9))
+                (!freshRow || (if(c.elixir) fresh else freshPump).at(b,d,9))
         }
     }
     private fun countFree(b:Bitmap)=when {
@@ -205,9 +203,9 @@ object Tower {
         if(!icon(b,1270,639,c.elixir) || Color.green(b.getPixel(1050,622))<170) return false
         return when(c.label) {
             "Archer Tower" -> verifiedCost(b)
-            "Wall" -> wall5.near(b,7) && wall5Cost.near(b,6)
-            "Cannon" -> cannon6.near(b,7) && cannon6Cost.near(b,6)
-            "Laboratory" -> lab3.near(b,7) && lab3Cost.near(b,6)
+            "Wall" -> wallDigit.near(b,8) && wall5.near(b,7) && wall5Cost.near(b,6)
+            "Cannon" -> cannonDigit.near(b,8) && cannon6.near(b,7) && cannon6Cost.near(b,6)
+            "Laboratory" -> labDigit.near(b,8) && lab3.near(b,7) && lab3Cost.near(b,6)
             "Barracks" -> barracks7.near(b,7) && barracks7Cost.near(b,6)
             else -> false
         }
@@ -231,7 +229,7 @@ object Tower {
         if(stage>1) return null
         if(c.label=="Wall"){
             if(wall.near(b) && wPanelPrice.near(b,8) && wPanelButton.near(b) && gold(b,512,603)) return 466 to 633
-            if(wTitle.near(b) && wAction.near(b) && wButton.near(b) && gold(b,1001,551)) return 949 to 579
+            if(wTitle.near(b) && wAction.near(b) && wButton.near(b) && gold(b,1002,544)) return 949 to 579
         }
         if(c.label=="Archer Tower" && title.near(b) && button.near(b) && small.near(b,8) && gold(b,857,546)) return 806 to 580
         return null

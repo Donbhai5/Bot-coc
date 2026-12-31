@@ -145,7 +145,7 @@ class MainActivity : AppCompatActivity() {
                     val src=contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it)!! }
                     val b=Bitmap.createScaledBitmap(src,1612,720,true)
                     if(src!==b) src.recycle()
-                    try { Tower.plan(b,p.getInt("pg",0),p.getInt("pe",0),p.getInt("pr",0),p.getInt("po",0),p.getBoolean("keepOne",false),p.getString("priority","").orEmpty()) }
+                    try { Tower.plan(b,p.getInt("pg",0),p.getInt("pe",0),p.getInt("pr",0),p.getInt("po",0),p.getBoolean("keepOne",false),p.getString("priority","").orEmpty(),p.getBoolean("newRows",false)) }
                     finally { b.recycle() }
                 }.getOrElse { "Unable to read this screenshot. Choose a landscape PNG." }
             }
@@ -523,6 +523,32 @@ class MainActivity : AppCompatActivity() {
         val fields=listOf(6,4,29,13,1).mapIndexed { index,default ->
             inputRow(ll, "Slot "+(index+1),prefs.getInt("slot$index",default).toString())
         }
+        ll.addView(sectionHeader("Camp calculator • Giants, Wall Breakers, Archers, Barbarians"))
+        val campCapacity=inputRow(ll,"Camp spaces", "80")
+        val shares=listOf("Giants","Wall Breakers","Archers","Barbarians").mapIndexed { i,label ->
+            inputRow(ll,label+" %",listOf(38,10,36,16)[i].toString())
+        }
+        ll.addView(Button(this).apply {
+            text="Fill deployment counts • edit army in game separately"
+            setOnClickListener {
+                val cap=campCapacity.text.toString().toIntOrNull() ?: 0
+                val s=shares.map{it.text.toString().toIntOrNull() ?: -1}
+                if(cap !in 1..400 || s.any{it !in 0..100} || s.sum()!=100){
+                    campCapacity.error="Use 1–400 spaces and whole shares totaling 100%"
+                    return@setOnClickListener
+                }
+                val giants=cap*s[0]/500
+                val breakers=cap*s[1]/200
+                val left=cap-5*giants-2*breakers
+                if(s[2]+s[3]==0 && left>0){campCapacity.error="Allow a one-space troop for rounding";return@setOnClickListener}
+                val archers=if(left==0) 0 else (left*s[2]+(s[2]+s[3])/2)/(s[2]+s[3])
+                val counts=listOf(giants,breakers,archers,left-archers)
+                if(counts.any{it>100} || counts.sum()>199){campCapacity.error="Exceeds deployment limits";return@setOnClickListener}
+                counts.forEachIndexed { i,n -> fields[i].setText(n.toString()) }
+                campCapacity.error=null
+                Toast.makeText(this@MainActivity,"Check slots and King, then save deployment",Toast.LENGTH_LONG).show()
+            }
+        })
         ll.addView(Button(this).apply {
             text="Save deployment"
             setOnClickListener {
