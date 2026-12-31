@@ -110,7 +110,7 @@ object Tower {
         for(d in -248..260) if(row.at(b,d) && price.at(b,d,8) && gold(b,1584,341+d)) return 323+d
         return -1
     }
-    suspend fun run(acc:AccessibilityBot,spend:Boolean,onSent:()->Unit={}) {
+    suspend fun run(acc:AccessibilityBot,spend:Boolean,blocked:(Bitmap)->Boolean,onSent:()->Unit={}) {
         var stage=0
         var scrolls=0
         var last=""
@@ -121,6 +121,7 @@ object Tower {
             val b=ScreenCaptureService.getInstance()?.captureScreen() ?: return@repeat
             var y=-1
             val action=try {
+                if(blocked(b)) { BotLogger.warning("Upgrade interrupted"); return }
                 when {
                     lab.near(b) && lock.near(b) -> "Locked research"
                     stage==0 && village(b) && !panel.near(b) && !title.near(b) -> "Builders"

@@ -103,7 +103,15 @@ jobs:
           sleep 2
           adb shell uiautomator dump /sdcard/jobs.xml
           adb exec-out cat /sdcard/jobs.xml | grep -q 'VILLAGE JOBS'
-          sleep 10
+          for tab in SETTINGS ARMY CALIBRATE START; do
+          xy=$(python -c 'import xml.etree.ElementTree as ET,re,sys; n=next(x for x in ET.parse("/tmp/ui.xml").iter("node") if x.get("text","").upper()==sys.argv[1]); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds")));print((a+c)//2,(b+d)//2)' "$tab")
+          adb shell input tap $xy
+          sleep 1
+          adb shell uiautomator dump /sdcard/tab.xml
+          adb exec-out cat /sdcard/tab.xml > /tmp/tab.xml
+          grep -q 'com.cocbot' /tmp/tab.xml
+          echo "Opened $tab"
+          done
           adb shell pidof com.cocbot
           adb shell dumpsys activity services com.cocbot
           adb shell cmd appops get com.cocbot

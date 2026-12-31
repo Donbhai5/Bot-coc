@@ -157,7 +157,8 @@ class BotService : Service() {
         val jobs=Jobs(this)
         var tower=jobs.p.getInt("tower",0)
         if(tower!=0 && !jobs.p.edit().remove("tower").commit()) return
-        val jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
+        val chain=jobs.p.getBoolean("chain",false)
+        var jobsOnly=jobs.names.indices.any { jobs.p.getBoolean("enabled$it",false) }
         var stable=""
         var reward=false
         var welcomed=false
@@ -215,17 +216,28 @@ class BotService : Service() {
                 ss.recycle()
                 if(tower !in 1..3) return
                 var sent=false
-                Tower.run(acc,tower>=2){ sent=true }
+                Tower.run(acc,tower>=2,{ !inputEnabled() || busyMark.ok(it) || finishPrompt.ok(it) }){ sent=true }
                 if(!sent || tower!=3 || jobsOnly) return
                 tower=0
                 delay(2500)
                 continue
             }
             val home = patch(49,687,'Y') && (patch(1470,646,'Y') || Tower.village(ss))
-            if (jobsOnly) {
-                if (!home) { if (++misses>=12) return; delay(500); continue }
-                if (!jobs.runJobs(acc)) BotLogger.warning("Job interrupted. Check the game.")
-                return
+            if (jobsOnly && (home || !welcomeMark.ok(ss) || welcomed)) {
+                val ready=home && Tower.village(ss)
+                ss.recycle()
+                if (!ready) { stable=""; if (++misses>=12) return; delay(500); continue }
+                if(stable!="JobHome"){ stable="JobHome"; delay(450); continue }
+                if (!jobs.runJobs(acc){ !inputEnabled() || busyMark.ok(it) || finishPrompt.ok(it) }) {
+                    BotLogger.warning("Job interrupted. Check the game.")
+                    return
+                }
+                if(!chain) return
+                jobsOnly=false
+                stable=""
+                misses=0
+                BotLogger.system("Jobs finished • checking village again")
+                continue
             }
             val overlay=when {
                 !welcomed && !afterBattle && welcomeMark.ok(ss) && okayMark.ok(ss) -> "Welcome"

@@ -158,8 +158,13 @@ class MainActivity : AppCompatActivity() {
         val col=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,12,24,24) }
         col.addView(sectionHeader("VILLAGE JOBS • one run only"))
         col.addView(TextView(this).apply {
-            text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. A job may spend resources. Enabled jobs run in list order instead of farming, then stop. Check results in game."
+            text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. A job may spend resources. Jobs run once in list order. Each must return Home. Check results in game."
             setTextColor(Color.WHITE); textSize=15f
+        })
+        col.addView(android.widget.CheckBox(this).apply {
+            text="Continue with farming or collection after jobs return Home"
+            isChecked=j.p.getBoolean("chain",false)
+            setOnCheckedChangeListener { _,on -> j.p.edit().putBoolean("chain",on).apply() }
         })
         col.addView(sectionHeader("Lenovo • Archer Tower 4 → 5 • needs 2/2 free builders"))
         val group=RadioGroup(this)
@@ -903,7 +908,7 @@ class MainActivity : AppCompatActivity() {
             android.widget.Toast.makeText(this,"Disable other jobs and Collect only before combined farming",android.widget.Toast.LENGTH_LONG).show()
             return
         }
-        val mode=if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding."
+        val mode=if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding." + if(jobs.p.getBoolean("chain",false)) (if(BotConfig.collectOnly) " Then collect." else " Then farm up to ${BotConfig.maxBattles} battles.") else " Then stop."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")

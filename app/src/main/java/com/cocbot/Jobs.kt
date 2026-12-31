@@ -89,10 +89,13 @@ class Jobs(val c: Context) {
         }
         return true
     }
-    suspend fun runJobs(acc:AccessibilityBot):Boolean {
-        for(i in names.indices) {
-            if(!p.getBoolean("enabled$i",false) || count(i)==0) continue
-            if(!p.edit().putBoolean("enabled$i",false).commit()) return false
+    suspend fun runJobs(acc:AccessibilityBot,blocked:(Bitmap)->Boolean):Boolean {
+        val queue=names.indices.filter { p.getBoolean("enabled$it",false) }
+        val edit=p.edit()
+        queue.forEach { edit.remove("enabled$it") }
+        if(!edit.commit() || queue.isEmpty() || queue.any { count(it) !in 1..32 }) return false
+        for(i in queue) {
+            BotLogger.info("Starting "+names[i])
             for(j in 0 until count(i)) {
                 val files=(0..1).map { file(i,j,it) }
                 val a=files.map { p.getInt(it.name,-1) }
@@ -103,18 +106,33 @@ class Jobs(val c: Context) {
                     delay(450)
                     if(!acc.gameVisible()) return false
                     val frame=ScreenCaptureService.getInstance()?.captureScreen()
-                    val good=frame!=null && (0..1).all { matches(frame,crops[it],a[it]) }
-                    frame?.recycle()
+                    val good=try {
+                        if(frame!=null && blocked(frame)) return false
+                        frame!=null && (0..1).all { matches(frame,crops[it],a[it]) }
+                    } finally { frame?.recycle() }
                     streak=if(good) streak+1 else 0
                     if(streak>=2) break
                 }
-                if(streak<2 || !acc.tap((a[0]%1612).toFloat(),(a[0]/1612).toFloat())) {
+                crops.forEach { it.recycle() }
+                if(streak<2 || !acc.gameVisible() || !acc.tap((a[0]%1612).toFloat(),(a[0]/1612).toFloat())) {
                     BotLogger.warning("Stopped at "+names[i]+" step "+(j+1))
                     return false
                 }
                 delay(1300)
             }
-            BotLogger.system(names[i]+" steps sent")
+            var home=0
+            for(n in 1..24) {
+                delay(450)
+                if(!acc.gameVisible()) return false
+                val b=ScreenCaptureService.getInstance()?.captureScreen()
+                try {
+                    if(b!=null && blocked(b)) return false
+                    home=if(b!=null && Tower.village(b)) home+1 else 0
+                } finally { b?.recycle() }
+                if(home>=2) break
+            }
+            if(home<2) { BotLogger.warning("Home missing after "+names[i]); return false }
+            BotLogger.system(names[i]+" steps sent • Home detected")
         }
         return true
     }
