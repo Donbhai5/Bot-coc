@@ -455,20 +455,51 @@ class BotService : Service() {
 
     private suspend fun doCollect(ss: android.graphics.Bitmap, acc: AccessibilityBot) {
         BotLogger.info("Auto collect resources...")
-        for((index,mark) in bubbles.withIndex()){
-            val frame=if(index==0) ss else ScreenCaptureService.getInstance()?.captureScreen() ?: break
-            val point=try { if(Tower.village(frame)) bubble(frame,mark) else null }
-                finally { if(frame!==ss) frame.recycle() }
-            if(point!=null && acc.gameVisible() && acc.tap(point)){
+        suspend fun collect(frame:android.graphics.Bitmap,p:android.graphics.PointF,check:(android.graphics.Bitmap)->Boolean){
+            val x=p.x.toInt()
+            val y=p.y.toInt()
+            if(!buildAllowed(frame)){ BotLogger.warning("Collection stopped • busy or protected screen"); pauseBot(); return }
+            if(!allowed(frame,x,y)){
+                BotLogger.warning("Skipped ambiguous collector at $x,$y • green area or reserved control")
+                return
+            }
+            if(acc.buildTap(x,y){ fresh ->
+                val valid=Tower.village(fresh) && allowed(fresh,x,y) && check(fresh)
+                if(!valid) BotLogger.warning("Collector changed or blocked at $x,$y on second frame")
+                valid
+            }){
                 count("taps")
                 delay(800)
             }
         }
+        for((index,mark) in bubbles.withIndex()){
+            if(!inputEnabled()) return
+            val frame=if(index==0) ss else ScreenCaptureService.getInstance()?.captureScreen() ?: break
+            try {
+                val point=if(Tower.village(frame)) bubble(frame,mark) else null
+                if(point!=null) collect(frame,point){ fresh ->
+                    val center=point.x.toInt()
+                    val row=point.y.toInt()
+                    var error=0
+                    var n=0
+                    for(j in -12..12 step 3) for(i in -18..18 step 3){
+                        val pixel=fresh.getPixel(center+i,row+j)
+                        for(shift in 16 downTo 0 step 8)
+                            error+=kotlin.math.abs((pixel shr shift and 255)-(mark[n++].toInt() and 255))
+                    }
+                    error<351*36
+                }
+            } finally { if(frame!==ss) frame.recycle() }
+        }
+        if(!inputEnabled()) return
         val darkFrame=ScreenCaptureService.getInstance()?.captureScreen()
         if(darkFrame!=null) try {
             if(Tower.village(darkFrame)){
                 val dark=tmgr.findTemplate(darkFrame,Template.DARK_COLLECTOR)
-                if(dark.found && acc.tap(dark.position)) count("taps")
+                if(dark.found) collect(darkFrame,dark.position){ fresh ->
+                    val next=tmgr.findTemplate(fresh,Template.DARK_COLLECTOR)
+                    next.found && kotlin.math.abs(next.position.x-dark.position.x)<3 && kotlin.math.abs(next.position.y-dark.position.y)<3
+                }
             }
         } finally { darkFrame.recycle() }
         delay(BotConfig.randomDelay())
