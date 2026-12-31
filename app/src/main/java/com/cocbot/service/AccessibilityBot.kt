@@ -136,22 +136,34 @@ class AccessibilityBot : AccessibilityService() {
             cont.resume(false)
             return@suspendCancellableCoroutine
         }
-        val dm = resources.displayMetrics
+        val bounds=android.graphics.Rect()
+        val root=rootInActiveWindow
+        if(root?.packageName?.toString()!="com.supercell.clashofclans"){
+            cont.resume(false)
+            return@suspendCancellableCoroutine
+        }
+        root.getBoundsInScreen(bounds)
+        if(bounds.height()<=0 || kotlin.math.abs(bounds.width()*720f/bounds.height()-ScreenCaptureService.SCREEN_WIDTH)>3f){
+            BotLogger.warning("Game bounds do not match capture • "+bounds)
+            cont.resume(false)
+            return@suspendCancellableCoroutine
+        }
         val m=ScreenCaptureService.getInstance()?.alignment?.locked
         if(m==null || listOf(startX,endX).any { it+m.dx !in 0f..1611f } || listOf(startY,endY).any { it+m.dy !in 0f..719f }){
             cont.resume(false)
             return@suspendCancellableCoroutine
         }
-        val sx = dm.widthPixels / 1612f
-        val sy = dm.heightPixels / 720f
+        val sx = bounds.width() / 1612f
+        val sy = bounds.height() / 720f
         val path = Path().apply {
-            moveTo((startX+m.dx) * sx, (startY+m.dy) * sy)
-            lineTo((endX+m.dx) * sx, (endY+m.dy) * sy)
+            moveTo(bounds.left+(startX+m.dx)*sx,bounds.top+(startY+m.dy)*sy)
+            lineTo(bounds.left+(endX+m.dx)*sx,bounds.top+(endY+m.dy)*sy)
         }
 
         val stroke = GestureDescription.StrokeDescription(path, 0, duration)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
 
+        BotLogger.info("Gesture $startX,$startY → "+(bounds.left+(startX+m.dx)*sx).toInt()+","+(bounds.top+(startY+m.dy)*sy).toInt())
         val dispatched = dispatchGesture(gesture, object : GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription) {
                 if (cont.isActive) cont.resume(true)

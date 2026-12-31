@@ -430,14 +430,23 @@ class BotService : Service() {
 
     // 13 by 9 RGB samples, spaced three normalized pixels apart.
     private val bubbles=listOf(android.util.Base64.decode("l6k+XFtY3eHL4+fO4+fO4+fO4+fO4+fO4+fO4+fO297JRkdErKlGjY9819y519y53uO/YGJLpKUzs7UyfH0lkpWB2N2619y519y5Xl9QwsOj1dq1w8eo//VN6Lww//1M//9O+vRS58YkpqZH2d641dq1oqOJvr6b0dasx6o398k5/+VK/+xJ/+gz/+UZ/+4f9eAtPj4q0NWrn5+Bt7mSytGh58FA17I5/9tI/swm/8kK/9EQ/9kX884nMSwEyM+gmpp5sbOHwsqTZD8B/95LzZsd9b0D9LwD+sAE16AO9sUQICQdwMiSlZZxra5+ucGGfoRcn2gArXgA7LYD8rwG3acBpWAQRS0Av8eKucGGj49oBwYFub+Bs7x7srt6BQcILyQAaFAAGBIALzMkt8F+s7x7u8GDAgMBiaY8VG8dFBwHAAAAhoReKSwbNDYjKCoaU1E5AAAACw8EBQgBZpAo",0),android.util.Base64.decode("ExEP5unN19y51tu31tu31tu319242uG7sr2Yys+t19y55OjNLDEQu72f19y519y519y52+C8VlRLxxGr6x7J5R7NNA4u19y519y5oKGJvL2c09my09myx86nqw2h8SvR8jPs8Dbh8SnX5zHc2d6209myqKiMuLiVzdOn09qsuBPGyzC+72fZ51DX9ZLs8mbj+xnbfYRlzdOnpKSFsbOLxs2baXJRoha3wT+71lLM4lzV41nV6kbW+CHjPEQvxs2bn6B8q62AvsWNrrWCwA/KjDGfvUW80U7H3kjJ5TLB4T3CpKt6vsWNmptymZZvtr+Btr+BipFiUwtQsg2+rRi6vxu5XitcipFitr+Btr+BgH1cR1sanZtvu8KAucF+s7x5pq5wkpljpKxvs715ucF+u8GAl5VrGiIKgq43f49WhX5icZIoDQwKuL58sLl1ub59DAsISkoiKzoSLjwTMEAU",0))
+    private fun resourceColor(pixel:Int,gold:Boolean):Boolean {
+        val g=pixel shr 8 and 255
+        val blue=pixel and 255
+        return (pixel shr 16 and 255)>175 && if(gold) g>120 && blue<90 else g<130 && blue>135
+    }
     private fun bubble(frame:android.graphics.Bitmap,mark:ByteArray):android.graphics.PointF? {
         val data=IntArray(1612*720)
         frame.getPixels(data,0,1612,0,0,1612,720)
-        var best=351*36
+        val gold=mark===bubbles[0]
+        var best=351*25
         var point:android.graphics.PointF?=null
         for(y in 90 until 570) candidate@ for(x in 250 until 1350){
             val mid=data[y*1612+x]
-            if((mid shr 16 and 255)<145) continue
+            if(!resourceColor(mid,gold)) continue
+            var hits=0
+            for(j in -6..6 step 3) for(i in -6..6 step 3) if(resourceColor(data[(y+j)*1612+x+i],gold)) hits++
+            if(hits<16) continue
             var n=0
             var error=0
             for(j in -12..12 step 3) for(i in -18..18 step 3){
@@ -480,6 +489,8 @@ class BotService : Service() {
                 if(point!=null) collect(frame,point){ fresh ->
                     val center=point.x.toInt()
                     val row=point.y.toInt()
+                    var hits=0
+                    for(j in -6..6 step 3) for(i in -6..6 step 3) if(resourceColor(fresh.getPixel(center+i,row+j),index==0)) hits++
                     var error=0
                     var n=0
                     for(j in -12..12 step 3) for(i in -18..18 step 3){
@@ -487,21 +498,13 @@ class BotService : Service() {
                         for(shift in 16 downTo 0 step 8)
                             error+=kotlin.math.abs((pixel shr shift and 255)-(mark[n++].toInt() and 255))
                     }
-                    error<351*36
+                    hits>=16 && resourceColor(fresh.getPixel(center,row),index==0) && error<351*25
                 }
             } finally { if(frame!==ss) frame.recycle() }
         }
         if(!inputEnabled()) return
-        val darkFrame=ScreenCaptureService.getInstance()?.captureScreen()
-        if(darkFrame!=null) try {
-            if(Tower.village(darkFrame)){
-                val dark=tmgr.findTemplate(darkFrame,Template.DARK_COLLECTOR)
-                if(dark.found) collect(darkFrame,dark.position){ fresh ->
-                    val next=tmgr.findTemplate(fresh,Template.DARK_COLLECTOR)
-                    next.found && kotlin.math.abs(next.position.x-dark.position.x)<3 && kotlin.math.abs(next.position.y-dark.position.y)<3
-                }
-            }
-        } finally { darkFrame.recycle() }
+        // Dark templates lack a verified colour signature. Never tap them in this build.
+        BotLogger.info("Gold and elixir scan complete")
         delay(BotConfig.randomDelay())
         if (BotConfig.collectOnly) { pauseBot(); return }
         _state.value = BotState.OPENING_ATTACK
