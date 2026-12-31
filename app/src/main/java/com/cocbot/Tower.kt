@@ -5,7 +5,7 @@ import com.cocbot.service.*
 import kotlinx.coroutines.delay
 
 object Tower {
-    private class Mark(val x:Int,val y:Int,val w:Int,val h:Int,data:String) {
+    class Mark(val x:Int,val y:Int,val w:Int,val h:Int,data:String) {
         val bits=android.util.Base64.decode(data,0)
         fun at(b:Bitmap, shift:Int=0, limit:Int=10):Boolean {
             val max=((w+1)/2)*((h+1)/2)*limit/100
@@ -39,6 +39,7 @@ object Tower {
     private val lab=Mark(539,34,522,31, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgAAAAAAAAAAAAAAAAAAeAAeAAAAAAAAAAAAAAADwAA/8AAAAAAAAAAAAAAAAAADwADwAAAAAAAAAAAAAAAeAAHwPDh/h/gfwfwDx5zx4/weAAeB/gAAA/4P/f+D/ADwfx8B4c/+f+P8f+AOfOePH+f/Af+f+AOHH/j77/4/4D+P/PgPHnjzx54Dx4B79zx4D7/AD+Dx4Bw48eefePAPn/z558B/88eePPwefAP/+f/H/DwADwePAOHHjzzzx4f88effPgP/njzx4/3/wB//z/754eAAeDx4Bw48+eef+Pnnjz/5+B4c8eePAeeAAH78ePePDwADwePAPPH/j/z/x498eeAH/vDn/z/w/z/gA+fjx7/4eAAeD/wB/4/gD+efP/n/z/wD44cf8P8PgD8AHx8ePP+DwADgP8AH+HAADzx4/4f+B+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
     private val lock=Mark(235,431,121,50, "EGAAAf///gAAAAAAAAAAAACAAAIJgAAABDwT0AgAAAAhJJKAQAAAAYgohDMAAAAPWMeg4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAACAAAAIMwAAZgAAAEBZTSCwklECNooobRTQyBm20kJtpIPAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAABgAAEAAAAADIAAAAAEAABkktFZZeAAA+2iikNoAAAZoZZSEEgAAACBgAAgAAAAAAQAAAAAA=")
     private val home=Mark(50,680,95,21, "AAAAAAAAAAAAAAAAH8AAAAAAPeADg44AHMfv7+5+H8Djg47mHOZjgw7+HO5jgw7gH8fjgw48AAAAAAAAAAAAAAAA")
+    fun verifiedCost(b:Bitmap)=confirm.near(b) && level.near(b,7) && cost.near(b,5) && gold(b,1270,640)
     fun village(b:Bitmap)=home.near(b)
     private fun gold(b:Bitmap,x:Int,y:Int):Boolean {
         var count=0

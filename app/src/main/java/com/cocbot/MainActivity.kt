@@ -158,7 +158,7 @@ class MainActivity : AppCompatActivity() {
         val col=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(24,12,24,24) }
         col.addView(sectionHeader("VILLAGE JOBS • one run only"))
         col.addView(TextView(this).apply {
-            text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. A job may spend resources. Jobs run once in list order. Each must return Home. Check results in game."
+            text="Start each job at Home. Add a full tablet screenshot before each tap. Pick the control, then a stable label or cost. Include the steps back to Home. Use only in-game screens, never purchases, logins or codes. Green custom controls may be blocked. Use dedicated reward and research modes. A job may spend resources. Jobs run once in list order. Each must return Home. Check results in game."
             setTextColor(Color.WHITE); textSize=15f
         })
         col.addView(android.widget.CheckBox(this).apply {
@@ -166,9 +166,9 @@ class MainActivity : AppCompatActivity() {
             isChecked=j.p.getBoolean("chain",false)
             setOnCheckedChangeListener { _,on -> j.p.edit().putBoolean("chain",on).apply() }
         })
-        col.addView(sectionHeader("Lenovo • Archer Tower 4 → 5 • needs 2/2 free builders"))
+        col.addView(sectionHeader("One-time actions • Tower needs 2/2 builders • gem protection always on"))
         val group=RadioGroup(this)
-        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold","Confirm once • 70,000 gold then farm (disable other jobs)").forEachIndexed { i,label ->
+        listOf("Use normal jobs or farming","Preview only • stop before Confirm","Confirm once • spend 70,000 gold","Confirm once • 70,000 gold then farm (disable other jobs)","Preview Goblin 3 • open Research grid first","Research Goblin 3 once • 100,000 elixir • open Research grid first","Claim visible gem rewards • open My Profile at top first").forEachIndexed { i,label ->
             val option=RadioButton(this).apply {
                 text=label; setTextColor(Color.WHITE)
                 id=android.view.View.generateViewId()
@@ -908,7 +908,7 @@ class MainActivity : AppCompatActivity() {
             android.widget.Toast.makeText(this,"Disable other jobs and Collect only before combined farming",android.widget.Toast.LENGTH_LONG).show()
             return
         }
-        val mode=if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding." + if(jobs.p.getBoolean("chain",false)) (if(BotConfig.collectOnly) " Then collect." else " Then farm up to ${BotConfig.maxBattles} battles.") else " Then stop."
+        val mode=if(choice==6) "Start on My Profile with Home Village Achievements visible. Claim up to three visible gem rewards." else if(choice==4 || choice==5) "Open the Laboratory research grid first. "+(if(choice==4) "Preview Goblin level 3 only." else "Spend 100,000 elixir on Goblin level 3 once. No speed-up.") else if(choice==3) "Confirm ONE Archer Tower upgrade for 70,000 gold then farm up to ${BotConfig.maxBattles} battles. Planner reserves do not apply." else if(choice==1) "Preview Archer Tower only" else if(choice==2) "Confirm ONE Archer Tower to level 5 for 70,000 gold. Other tasks skipped." else if(selected.isEmpty()) (if(BotConfig.collectOnly) "Collect only" else "Farm up to ${BotConfig.maxBattles} battles") else "One-time jobs: "+selected.joinToString()+". Check costs before proceeding." + if(jobs.p.getBoolean("chain",false)) (if(BotConfig.collectOnly) " Then collect." else " Then farm up to ${BotConfig.maxBattles} battles.") else " Then stop."
         android.app.AlertDialog.Builder(this)
             .setTitle("Share Clash of Clans only")
             .setMessage(mode+"\n\nChoose One app, then Clash of Clans. Cancel if only Entire screen is available. Open the game within 30 seconds. Leaving the game or pausing ends sharing. Tap Start for a fresh session.")

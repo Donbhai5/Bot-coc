@@ -2,6 +2,7 @@ package com.cocbot.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import com.cocbot.*
 import android.graphics.Path
 import android.graphics.PointF
 import android.util.Log
@@ -106,7 +107,27 @@ class AccessibilityBot : AccessibilityService() {
         startX: Float, startY: Float,
         endX: Float, endY: Float,
         duration: Long
-    ): Boolean = suspendCancellableCoroutine { cont ->
+    ): Boolean {
+        for(attempt in 1..5) {
+            if(!gameVisible()) return false
+            val b=ScreenCaptureService.getInstance()?.captureScreen()
+            if(b!=null) {
+                val ok=try { BotService.getInstance()?.allowed(b,startX.toInt(),startY.toInt())==true }
+                    finally { b.recycle() }
+                if(!ok) {
+                    BotLogger.warning("Blocked unverified gesture or premium prompt")
+                    BotService.getInstance()?.pauseBot()
+                    return false
+                }
+                return dispatchChecked(startX,startY,endX,endY,duration)
+            }
+            delay(65)
+        }
+        BotService.getInstance()?.pauseBot()
+        return false
+    }
+
+    private suspend fun dispatchChecked(startX:Float,startY:Float,endX:Float,endY:Float,duration:Long):Boolean = suspendCancellableCoroutine { cont ->
         if (startX !in 0f..1611f || endX !in 0f..1611f || startY !in 0f..719f || endY !in 0f..719f || !gameVisible() || BotService.getInstance()?.inputEnabled() != true ||
             ScreenCaptureService.getInstance() == null) {
             cont.resume(false)
