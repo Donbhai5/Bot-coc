@@ -104,6 +104,24 @@ class LootScanner {
         )
     }
 
+    private suspend fun amount(b:Bitmap,top:Int):Int? = suspendCancellableCoroutine { cont ->
+        val crop=Bitmap.createBitmap(b,822,top,182,27)
+        val scaled=Bitmap.createScaledBitmap(crop,546,108,true)
+        crop.recycle()
+        recognizer.process(InputImage.fromBitmap(scaled,0)).addOnCompleteListener { task ->
+            val s=if(task.isSuccessful) task.result.text.trim() else ""
+            val valid=Regex("""(?:[0-9]{1,8}|[0-9]{1,3}(?:[ ,.][0-9]{3}){1,2})""").matches(s)
+            val value=if(valid) s.filter { it in '0'..'9' }.toIntOrNull() else null
+            scaled.recycle()
+            if(cont.isActive) cont.resume(value?.takeIf { it in 0..99999999 })
+        }
+    }
+    suspend fun wallet(b:Bitmap):Pair<Int,Int>? {
+        val gold=amount(b,18) ?: return null
+        val elixir=amount(b,58) ?: return null
+        return gold to elixir
+    }
+
     fun close() {
         recognizer.close()
     }

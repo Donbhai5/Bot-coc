@@ -186,6 +186,7 @@ class BotService : Service() {
         earned=0L
         var afterBattle=false
         val goal=jobs.p.getInt("goal",0)
+        var calibrationAttempts=0
         var entered = false
         matchNum=0
         var failures = 0
@@ -207,6 +208,20 @@ class BotService : Service() {
             if (ss == null) { if (++failures >= 4) return; BotLogger.error("Gagal ambil screenshot"); delay(2000); continue }
 
             failures = 0
+            val align=ScreenCaptureService.getInstance()?.alignment ?: return
+            if(align.locked==null){
+                val m=try { align.calibrate(ss) } finally { ss.recycle() }
+                if(m!=null) {
+                    BotLogger.system("Aligned "+m.label+" • x "+m.dx+" y "+m.dy)
+                    if(tower==9) return
+                } else if(++calibrationAttempts>=20){
+                    BotLogger.warning("Could not align. Use full-screen landscape and hold the starting screen still.")
+                    return
+                }
+                delay(350)
+                continue
+            }
+            if(tower==9) { ss.recycle(); return }
             if (!acc.gameVisible() || !inputEnabled()) return
             // Coordinates below refer to the normalized 1612 x 720 landscape frame.
             fun patch(x: Int, y: Int, kind: Char): Boolean {
@@ -233,7 +248,7 @@ class BotService : Service() {
             }
             if(tower!=0) {
                 ss.recycle()
-                if(tower in 7..8){ Tower.buildList(acc,jobs.p,tower==8); return }
+                if(tower in 7..8){ Tower.buildList(acc,jobs.p,tower==8,loot); return }
                 if(tower in 4..6) { Protection.run(acc,tower); return }
                 if(tower !in 1..3) return
                 var sent=false

@@ -46,6 +46,7 @@ class ScreenCaptureService : Service() {
         }
     }
 
+    val alignment=Alignment()
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
@@ -157,7 +158,7 @@ class ScreenCaptureService : Service() {
             if (normalized !== croppedBitmap) croppedBitmap.recycle()
             if (bitmap !== croppedBitmap) bitmap.recycle()
 
-            normalized
+            alignment.correct(normalized)
         } catch (e: Exception) {
             Log.e(TAG, "Gagal capture screen", e)
             null

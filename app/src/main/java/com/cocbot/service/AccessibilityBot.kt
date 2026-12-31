@@ -137,11 +137,16 @@ class AccessibilityBot : AccessibilityService() {
             return@suspendCancellableCoroutine
         }
         val dm = resources.displayMetrics
+        val m=ScreenCaptureService.getInstance()?.alignment?.locked
+        if(m==null || listOf(startX,endX).any { it+m.dx !in 0f..1611f } || listOf(startY,endY).any { it+m.dy !in 0f..719f }){
+            cont.resume(false)
+            return@suspendCancellableCoroutine
+        }
         val sx = dm.widthPixels / 1612f
         val sy = dm.heightPixels / 720f
         val path = Path().apply {
-            moveTo(startX * sx, startY * sy)
-            lineTo(endX * sx, endY * sy)
+            moveTo((startX+m.dx) * sx, (startY+m.dy) * sy)
+            lineTo((endX+m.dx) * sx, (endY+m.dy) * sy)
         }
 
         val stroke = GestureDescription.StrokeDescription(path, 0, duration)

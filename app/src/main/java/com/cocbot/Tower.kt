@@ -234,16 +234,21 @@ object Tower {
         if(c.label=="Archer Tower" && title.near(b) && button.near(b) && small.near(b,8) && gold(b,857,546)) return 806 to 580
         return null
     }
-    suspend fun buildList(acc:AccessibilityBot,p:android.content.SharedPreferences,spend:Boolean){
+    suspend fun buildList(acc:AccessibilityBot,p:android.content.SharedPreferences,spend:Boolean,scanner:com.cocbot.vision.LootScanner){
         val priority=p.getString("priority","").orEmpty().split(",").map{it.trim().lowercase()}.filter{it.isNotEmpty()}
         val reserve=p.getInt("pr",10000)
         val keep=if(p.getBoolean("keepOne",false)) 1 else 0
         val order=p.getInt("po",0)
         val rows=options.filter { it.label in supported } + if(p.getBoolean("newRows",false)) newRows else emptyList()
+        val automatic=p.getBoolean("liveWallet",true)
+        var wallet:Pair<Int,Int>?=null
+        var readings=0
+        var opened=false
+        var villageFrames=0
         fun pick(b:Bitmap):Pair<Candidate,Int>? {
             if(!panel.near(b) || countFree(b)<=keep) return null
             val visible=rows.mapNotNull { c ->
-                val balance=p.getInt(if(c.elixir) "pe" else "pg",0)
+                val balance=if(automatic) (if(c.elixir) wallet?.second else wallet?.first) ?: 0 else p.getInt(if(c.elixir) "pe" else "pg",0)
                 if(balance-c.amount<reserve) null else find(b,c)?.let { c to it }
             }
             return visible.sortedBy { (c,y) -> when(order){1->c.amount;2->-c.amount;3->y;else->0} }
@@ -256,6 +261,29 @@ object Tower {
             delay(460)
             if(!acc.gameVisible()) return
             val b=ScreenCaptureService.getInstance()?.captureScreen() ?: return@repeat
+            if(stage==0 && !panel.near(b)){
+                villageFrames=if(!opened && village(b) && !title.near(b)) villageFrames+1 else 0
+                b.recycle()
+                last=""; readings=0; wallet=null
+                if(villageFrames>=2){
+                    if(!acc.buildTap(1476,581){ village(it) && !panel.near(it) && !title.near(it) }) return
+                    opened=true
+                    delay(1200)
+                }
+                return@repeat
+            }
+            if(stage==0 && automatic){
+                val current=try { scanner.wallet(b) } catch(e:Exception){ null }
+                readings=if(current==null) 0 else if(current==wallet) readings+1 else 1
+                if(current!=wallet) last=""
+                wallet=current
+                if(readings<2){
+                    b.recycle()
+                    if(it>=9) { BotLogger.warning("Balances uncertain. No upgrade.");return }
+                    return@repeat
+                }
+                if(readings==2) BotLogger.info("Read gold "+current?.first+" and elixir "+current?.second)
+            }
             val row=if(stage==0) pick(b) else null
             val c=chosen ?: row?.first
             val point=if(stage==0) row?.let { 1300 to (it.second-16) } else c?.let { next(b,it,stage) }
